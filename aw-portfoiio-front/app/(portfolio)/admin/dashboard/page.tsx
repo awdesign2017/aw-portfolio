@@ -74,7 +74,6 @@ export default function AdminDashboard() {
       { ignoreErrorRedirect: true },
     );
   };
-
   const fetchSubmissions = async () => {
     await request(
       () => SubmissionService.adminGet(),
