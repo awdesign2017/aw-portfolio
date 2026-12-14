@@ -105,7 +105,6 @@ export default function HomeHero({ children }: { children: ReactNode }) {
 
             <div className={styles.intro}>
                 <div key={index} className={styles.copy}>
-                    <span className={styles.label}>{current.label}</span>
                     <h1>{current.title}</h1>
                     <p>{current.description}</p>
                 </div>
