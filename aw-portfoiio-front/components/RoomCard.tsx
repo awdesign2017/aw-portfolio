@@ -41,7 +41,22 @@ const DAYS: { key: DayKey; label: string }[] = [
 
 //자주 쓰는 객실 형태 / 비품 (버튼으로 선택)
 const ROOM_TYPE_PRESETS = ['독채형', '복층형', '원룸형', '투룸형', '침실분리형', '온돌형'];
-const AMENITY_PRESETS = ['TV', '에어컨', '냉장고', '전기포트', '헤어드라이어', '와이파이', '인덕션', '전자레인지', '세탁기', '욕조', '커피머신', '바비큐 그릴', '수건', '어메니티'];
+const AMENITY_PRESETS = [
+    'TV',
+    '에어컨',
+    '냉장고',
+    '전기포트',
+    '헤어드라이어',
+    '와이파이',
+    '인덕션',
+    '전자레인지',
+    '세탁기',
+    '욕조',
+    '커피머신',
+    '바비큐 그릴',
+    '수건',
+    '어메니티',
+];
 
 const toDigits = (value: string) => value.replace(/[^0-9]/g, '');
 //천 단위 콤마 (예전 데이터가 숫자형일 수 있어 문자열로 변환)
@@ -65,7 +80,7 @@ export const createEmptyRoom = (id: string): Room => ({
     priceHigh: { weekday: '', fri: '', sat: '', sun: '' },
 });
 
-//미입력 필수 항목 (portfolio/[id]/page.tsx 의 객실 검증 조건과 같게 유지)
+// 객실 카드와 전체 작성률에서 함께 사용하는 필수 항목
 const REQUIRED_FIELD_COUNT = 5;
 const isFilled = (value: unknown) => String(value ?? '').trim() !== '';
 export const getMissingRoomFields = (room: Room): string[] => {
@@ -124,7 +139,9 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
     //비수기 요금 → 준성수기·성수기
     const fillLowToOtherSeasons = () => {
         if (DAYS.every(({ key }) => !room.priceLow[key])) return alert('먼저 비수기 요금을 입력해주세요.');
-        const changes = (['priceMid', 'priceHigh'] as SeasonKey[]).flatMap((season) => DAYS.map(({ key: day }) => ({ season, day, value: room.priceLow[day] })));
+        const changes = (['priceMid', 'priceHigh'] as SeasonKey[]).flatMap((season) =>
+            DAYS.map(({ key: day }) => ({ season, day, value: room.priceLow[day] }))
+        );
         applyPrices(changes);
     };
 
@@ -146,7 +163,7 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
                 const season = SEASONS[rowIndex + r];
                 const day = DAYS[colIndex + c];
                 if (season && day) changes.push({ season: season.key, day: day.key, value: toDigits(cell) });
-            }),
+            })
         );
 
         //한 칸 붙여넣기는 확인 없이 바로 반영
@@ -177,42 +194,55 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
         if (e.key === '-' || e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '.') e.preventDefault();
     };
 
-    const summary = [room.capacity.standard && room.capacity.max ? `기준 ${room.capacity.standard}명 / 최대 ${room.capacity.max}명` : '', room.type].filter(Boolean).join(' · ');
+    const summary = [room.capacity.standard && room.capacity.max ? `기준 ${room.capacity.standard}명 / 최대 ${room.capacity.max}명` : '', room.type]
+        .filter(Boolean)
+        .join(' · ');
 
     return (
-        <div className={`border rounded-lg ${isComplete ? 'border-gray-200' : 'border-gray-300'}`}>
+        <div id={room.id} data-incomplete={!isComplete} className={`scroll-mt-4 border rounded-lg ${isComplete ? 'border-gray-200' : 'border-gray-300'}`}>
             {/* 헤더 (클릭 시 접기/펼치기) */}
-            <div className="flex items-center gap-3 p-4 cursor-pointer select-none" onClick={() => setOpen((prev) => !prev)}>
-                <span className="inline-flex w-7 h-7 shrink-0 items-center justify-center rounded-full bg-black text-white text-xs">{index + 1}</span>
-                <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-black truncate">{room.name?.trim() || `객실 ${index + 1}`}</p>
-                        {isComplete ? (
-                            <span className="px-2 py-0.5 rounded-full bg-green-50 text-green-700 text-xs font-semibold">✓ 입력완료</span>
-                        ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold">
-                                필수 {REQUIRED_FIELD_COUNT - missing.length}/{REQUIRED_FIELD_COUNT}
-                            </span>
-                        )}
-                    </div>
-                    <p className="text-xs text-gray-500 mt-0.5 truncate">{!isComplete ? `미입력: ${missing.join(', ')}` : summary}</p>
-                </div>
+            <div className="flex items-center gap-2 p-3 sm:p-4">
+                <button
+                    type="button"
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    aria-expanded={open}
+                    onClick={() => setOpen((prev) => !prev)}
+                >
+                    <span className="inline-flex w-7 h-7 shrink-0 items-center justify-center rounded-full bg-black text-white text-xs">{index + 1}</span>
+                    <span className="flex-1 min-w-0">
+                        <span className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-black truncate">{room.name?.trim() || `객실 ${index + 1}`}</span>
+                            {isComplete ? (
+                                <span className="px-2 py-0.5 rounded-full bg-green-50 text-green-700 text-xs font-semibold">✓ 입력완료</span>
+                            ) : (
+                                <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-semibold">
+                                    필수 {REQUIRED_FIELD_COUNT - missing.length}/{REQUIRED_FIELD_COUNT}
+                                </span>
+                            )}
+                        </span>
+                        <span className="block text-xs text-gray-500 mt-1">{!isComplete ? `미입력: ${missing.join(', ')}` : summary}</span>
+                    </span>
 
+                    <span className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true">
+                        ▾
+                    </span>
+                </button>
                 {!readOnly && (
-                    <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                        <button type="button" onClick={onDuplicate} className="text-xs px-2 py-1 rounded border border-gray-300 hover:border-black transition-colors">
+                    <div className="flex items-center gap-1 shrink-0">
+                        <button
+                            type="button"
+                            onClick={onDuplicate}
+                            className="text-xs px-2 py-1 rounded border border-gray-300 hover:border-black transition-colors"
+                        >
                             복사
                         </button>
                         {canRemove && (
-                            <button type="button" onClick={onRemove} className="text-xs bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600">
+                            <button type="button" onClick={onRemove} className="text-xs text-red-700 px-2 py-2 hover:underline">
                                 삭제
                             </button>
                         )}
                     </div>
                 )}
-                <span className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true">
-                    ▾
-                </span>
             </div>
 
             {open && (
@@ -220,13 +250,22 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
                     <div>
                         <label className="block font-semibold mb-1">객실명</label>
                         <p className="text-xs text-gray-500 mb-1">홈페이지 및 예약 페이지에 노출될 객실 이름을 입력해 주세요.</p>
-                        <input type="text" value={room.name} disabled={readOnly} onChange={(e) => update({ name: e.target.value })} className="w-full border border-gray-300 rounded-lg p-2" placeholder="예: 달빛방, 스테이 101호, 온돌 독채" />
+                        <input
+                            type="text"
+                            aria-label="객실명"
+                            value={room.name}
+                            disabled={readOnly}
+                            onChange={(e) => update({ name: e.target.value })}
+                            className="w-full border border-gray-300 rounded-lg p-2"
+                            placeholder="예: 달빛방, 스테이 101호, 온돌 독채"
+                        />
                     </div>
 
                     <div>
                         <label className="block font-semibold mb-1">객실 설명</label>
                         <p className="text-xs text-gray-500 mb-1">객실의 분위기, 주요 특징, 보이는 풍경, 제공되는 서비스 등을 자유롭게 작성해 주세요.</p>
                         <textarea
+                            aria-label="객실 설명"
                             value={room.desc}
                             disabled={readOnly}
                             onChange={(e) => update({ desc: e.target.value })}
@@ -239,9 +278,31 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
                     <div>
                         <label className="block font-semibold mb-1">객실 인원</label>
                         <p className="text-xs text-gray-500 mb-1">해당 객실의 수용 인원을 입력해 주세요.</p>
-                        <div className="grid grid-cols-2 gap-4">
-                            <input type="number" min="1" value={room.capacity.standard} disabled={readOnly} onKeyDown={blockInvalidNumberKey} onChange={(e) => handleCapacityChange('standard', e.target.value)} className="w-full border border-gray-300 rounded-lg p-2" placeholder="기준" />
-                            <input type="number" min="1" value={room.capacity.max} disabled={readOnly} onKeyDown={blockInvalidNumberKey} onChange={(e) => handleCapacityChange('max', e.target.value)} className="w-full border border-gray-300 rounded-lg p-2" placeholder="최대" />
+                        <div className="grid grid-cols-2 gap-3">
+                            <input
+                                type="number"
+                                min="1"
+                                inputMode="numeric"
+                                aria-label="기준 인원"
+                                value={room.capacity.standard}
+                                disabled={readOnly}
+                                onKeyDown={blockInvalidNumberKey}
+                                onChange={(e) => handleCapacityChange('standard', e.target.value)}
+                                className="w-full border border-gray-300 rounded-lg p-2"
+                                placeholder="기준"
+                            />
+                            <input
+                                type="number"
+                                min="1"
+                                inputMode="numeric"
+                                aria-label="최대 인원"
+                                value={room.capacity.max}
+                                disabled={readOnly}
+                                onKeyDown={blockInvalidNumberKey}
+                                onChange={(e) => handleCapacityChange('max', e.target.value)}
+                                className="w-full border border-gray-300 rounded-lg p-2"
+                                placeholder="최대"
+                            />
                         </div>
                     </div>
 
@@ -262,7 +323,15 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
                                 ))}
                             </div>
                         )}
-                        <input type="text" value={room.type} disabled={readOnly} onChange={(e) => update({ type: e.target.value })} className="w-full border border-gray-300 rounded-lg p-2" placeholder="예: 독채형, 복층 구조, 침실 분리형, 원룸형 등" />
+                        <input
+                            type="text"
+                            aria-label="객실 형태"
+                            value={room.type}
+                            disabled={readOnly}
+                            onChange={(e) => update({ type: e.target.value })}
+                            className="w-full border border-gray-300 rounded-lg p-2"
+                            placeholder="예: 독채형, 복층 구조, 침실 분리형, 원룸형 등"
+                        />
                     </div>
 
                     <div>
@@ -287,6 +356,8 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
                             </div>
                         )}
                         <textarea
+                            data-optional
+                            aria-label="객실 비품"
                             value={room.amenities}
                             disabled={readOnly}
                             onChange={(e) => update({ amenities: e.target.value })}
@@ -302,18 +373,26 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
                             <>
                                 <p className="text-xs text-gray-500 mb-2">엑셀 요금표의 숫자 칸을 복사해 칸에 붙여넣으면 한 번에 입력됩니다.</p>
                                 <div className="flex flex-wrap gap-2 mb-3">
-                                    <button type="button" onClick={fillWeekdayToAll} className="text-xs px-3 py-1.5 rounded-lg border border-gray-300 hover:border-black transition-colors">
+                                    <button
+                                        type="button"
+                                        onClick={fillWeekdayToAll}
+                                        className="text-xs px-3 py-1.5 rounded-lg border border-gray-300 hover:border-black transition-colors"
+                                    >
                                         주중 요금을 금·토·일에 똑같이
                                     </button>
-                                    <button type="button" onClick={fillLowToOtherSeasons} className="text-xs px-3 py-1.5 rounded-lg border border-gray-300 hover:border-black transition-colors">
+                                    <button
+                                        type="button"
+                                        onClick={fillLowToOtherSeasons}
+                                        className="text-xs px-3 py-1.5 rounded-lg border border-gray-300 hover:border-black transition-colors"
+                                    >
                                         비수기 요금을 준성수기·성수기에 복사
                                     </button>
                                 </div>
                             </>
                         )}
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[480px] border-separate border-spacing-1">
-                                <thead>
+                        <div>
+                            <table className="block w-full md:table md:table-fixed md:border-separate md:border-spacing-1">
+                                <thead className="hidden md:table-header-group">
                                     <tr>
                                         <th className="w-20" />
                                         {DAYS.map(({ key, label }) => (
@@ -323,15 +402,19 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
                                         ))}
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody className="block md:table-row-group">
                                     {SEASONS.map(({ key: season, label }, rowIndex) => (
-                                        <tr key={season}>
-                                            <th className="text-left text-sm font-semibold text-gray-700 pr-2 whitespace-nowrap">{label}</th>
+                                        <tr key={season} className="mt-4 grid grid-cols-2 gap-2 md:table-row">
+                                            <th scope="row" className="col-span-2 text-left text-sm font-semibold text-gray-700 pr-2 whitespace-nowrap">
+                                                {label}
+                                            </th>
                                             {DAYS.map(({ key: day, label: dayLabel }, colIndex) => (
-                                                <td key={day}>
+                                                <td key={day} className="block min-w-0 md:table-cell">
+                                                    <span className="block text-sm text-gray-600 mb-1 md:hidden">{dayLabel}</span>
                                                     <input
                                                         type="text"
                                                         inputMode="numeric"
+                                                        aria-label={`${label} ${dayLabel} 요금`}
                                                         disabled={readOnly}
                                                         value={formatNumber(room[season][day])}
                                                         onChange={(e) => {
