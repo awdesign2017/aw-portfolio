@@ -62,7 +62,7 @@ const slides: HomeSlide[] = [
 export default function CollectionPage() {
     return (
         <HomePageClient
-            slides={slides}
+            collectionSlides={slides}
             className="collection-page"
             preset={{
                 lockedCategorySlug: 6,
