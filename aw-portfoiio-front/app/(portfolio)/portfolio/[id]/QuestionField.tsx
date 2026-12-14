@@ -2,6 +2,9 @@ import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import DynamicFormField from '@/components/DynamicFormField';
 import RoomCard, { createEmptyRoom, type Room } from '@/components/RoomCard';
 import { type Answers, type Question, changeAttachment } from './entry';
+import { RoomBatch } from './RoomBatch';
+import { Facilities } from './Facilities';
+import { Refunds } from './Refunds';
 import styles from './editor.module.css';
 
 interface Props {
@@ -31,7 +34,7 @@ function Example({ src }: { src: string }) {
 
 export function QuestionField({ question: q, titleInHeading, answers, setAnswers, readOnly, filesLocked, error }: Props) {
     const [added, setAdded] = useState('');
-    const { rooms, specials, refunds } = answers;
+    const { rooms, specials } = answers;
     const patch = (data: Partial<Answers>) => setAnswers((previous) => ({ ...previous, ...data }));
     const appendRoom = (source?: Room) => {
         const id = `room-${Date.now()}`;
@@ -43,33 +46,44 @@ export function QuestionField({ question: q, titleInHeading, answers, setAnswers
         setAdded(id);
         requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }));
     };
-    const updateRefund = (i: number, key: 'percent' | 'day', value: string) => {
-        if (value && (!/^\d+$/.test(value) || (key === 'day' ? Number(value) < 1 : Number(value) > 100))) return;
-        patch({ refunds: refunds.map((row, index) => (index === i ? { ...row, [key]: value } : row)) });
-    };
-
     const instructions: Record<string, string> = {
         parlor: '객실별로 이름, 설명, 인원, 형태와 요금을 입력해 주세요. 비품은 선택 사항이에요.',
-        special: '숙소만의 특별한 공간이나 서비스를 한 가지씩 소개해 주세요.',
-        refund: '취소 시 방문일까지 남은 날짜에 따라 돌려드릴 금액의 비율을 입력해 주세요.',
+        special: '해당하는 항목을 모두 선택하면 홈페이지에 사용할 소개 문구가 만들어져요.',
+        refund: '예시를 선택하거나 기존 규정을 붙여넣고, 실제 환불 비율에 맞게 수정해 주세요.',
     };
     const kind = q.questionType;
     return (
-        <div id={`field-${q.id}`} tabIndex={-1} className={styles.field} data-invalid={!!error}>
+        <div
+            id={`field-${q.id}`}
+            tabIndex={-1}
+            className={styles.field}
+            data-invalid={!!error}
+            data-multi-entry={instructions[kind] ? true : undefined}
+        >
             {instructions[kind] && (
                 <div className={styles.instructions}>
-                    {!titleInHeading && (
+                    {!titleInHeading && !(kind === 'special' && ['스페셜 정보', '스페셜', '부대시설'].includes(q.title)) && (
                         <strong>
                             {q.title}
                             {q.isRequired && <span className="text-red-500"> *</span>}
                         </strong>
                     )}
                     {q.thumbnail && <Example src={q.thumbnail} />}
-                    <p>{q.description || instructions[kind]}</p>
+                    {(!readOnly || q.description) && <p>{q.description || instructions[kind]}</p>}
                 </div>
             )}
             {kind === 'parlor' ? (
                 <>
+                    {!readOnly && (
+                        <RoomBatch
+                            rooms={rooms}
+                            add={(rooms, first) => {
+                                patch({ rooms });
+                                setAdded(first);
+                                requestAnimationFrame(() => document.getElementById(first)?.scrollIntoView({ block: 'start' }));
+                            }}
+                        />
+                    )}
                     {rooms.map((room, index) => (
                         <RoomCard
                             key={room.id}
@@ -77,7 +91,7 @@ export function QuestionField({ question: q, titleInHeading, answers, setAnswers
                             index={index}
                             readOnly={readOnly}
                             canRemove={rooms.length > 1}
-                            defaultOpen={readOnly || room.id === added ? true : undefined}
+                            defaultOpen={readOnly || room.id === added ? true : rooms.length > 1 && index > 0 ? false : undefined}
                             onChange={(updated) => patch({ rooms: rooms.map((r) => (r.id === room.id ? updated : r)) })}
                             onDuplicate={() => appendRoom(room)}
                             onRemove={() => {
@@ -95,94 +109,14 @@ export function QuestionField({ question: q, titleInHeading, answers, setAnswers
                     )}
                 </>
             ) : kind === 'special' ? (
-                <>
-                    {specials.map((item, i) => (
-                        <div className={styles.special} key={item.id}>
-                            <div className="flex justify-between">
-                                <strong>스페셜 {i + 1}</strong>
-                                {!readOnly && specials.length > 1 && (
-                                    <button
-                                        className="text-sm text-red-700"
-                                        onClick={() => {
-                                            if (confirm('이 스페셜을 삭제할까요?')) patch({ specials: specials.filter((s) => s.id !== item.id) });
-                                        }}
-                                    >
-                                        삭제
-                                    </button>
-                                )}
-                            </div>
-                            <label>
-                                스페셜명
-                                <input
-                                    type="text"
-                                    disabled={readOnly}
-                                    placeholder="예: 프라이빗 바비큐"
-                                    value={item.name}
-                                    onChange={(e) => patch({ specials: specials.map((s) => (s.id === item.id ? { ...s, name: e.target.value } : s)) })}
-                                />
-                            </label>
-                            <label>
-                                스페셜 설명
-                                <textarea
-                                    disabled={readOnly}
-                                    rows={3}
-                                    value={item.desc}
-                                    placeholder="예: 객실 전용 테라스에서 바다를 보며 저녁 식사를 즐길 수 있어요."
-                                    onChange={(e) => patch({ specials: specials.map((s) => (s.id === item.id ? { ...s, desc: e.target.value } : s)) })}
-                                />
-                            </label>
-                        </div>
-                    ))}
-                    {!readOnly && (
-                        <button className={styles.add} onClick={() => patch({ specials: [...specials, { id: `special-${Date.now()}`, name: '', desc: '' }] })}>
-                            + 스페셜 추가
-                        </button>
-                    )}
-                </>
+                <Facilities
+                    items={specials}
+                    none={!!answers.noSpecials}
+                    readOnly={readOnly}
+                    change={(specials, noSpecials) => patch({ specials, noSpecials })}
+                />
             ) : kind === 'refund' ? (
-                <>
-                    {refunds.map((item, i) => (
-                        <div className={styles.refund} key={item.id}>
-                            {i === 0 ? (
-                                '기본 취소 수수료 (선택)'
-                            ) : i === 1 ? (
-                                '방문 당일'
-                            ) : (
-                                <label>
-                                    방문{' '}
-                                    <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        aria-label={`환불 기준 ${i - 1} 방문일 전`}
-                                        value={item.day}
-                                        onChange={(e) => updateRefund(i, 'day', e.target.value)}
-                                        disabled={readOnly}
-                                    />{' '}
-                                    일 전
-                                </label>
-                            )}
-                            <label>
-                                <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    data-optional={i === 0 ? true : undefined}
-                                    value={item.percent}
-                                    placeholder="0"
-                                    aria-label={i === 0 ? '기본 취소 수수료' : i === 1 ? '방문 당일 환불 비율' : `환불 기준 ${i - 1} 환불 비율`}
-                                    onChange={(e) => updateRefund(i, 'percent', e.target.value)}
-                                    disabled={readOnly}
-                                />
-                                {i === 0 ? '%' : '% 환불'}
-                            </label>
-                            {!readOnly && i > 1 && <button onClick={() => patch({ refunds: refunds.filter((r) => r.id !== item.id) })}>삭제</button>}
-                        </div>
-                    ))}
-                    {!readOnly && (
-                        <button className={styles.add} onClick={() => patch({ refunds: [...refunds, { id: `refund-${Date.now()}`, day: '', percent: '' }] })}>
-                            + 환불 기준 추가
-                        </button>
-                    )}
-                </>
+                <Refunds answers={answers} patch={patch} readOnly={readOnly} showError={!!error} />
             ) : (
                 <DynamicFormField
                     question={q}

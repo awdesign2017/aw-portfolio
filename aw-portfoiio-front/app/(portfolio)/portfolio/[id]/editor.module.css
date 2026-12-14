@@ -155,7 +155,7 @@
     outline: none;
 }
 .paper:last-child { border: 1px solid var(--line); border-radius: 20px; }
-.paper section + section { margin-top: 56px; }
+.paper > section + section { margin-top: 56px; }
 .heading {
     gap: 14px;
     justify-content: space-between;
@@ -208,17 +208,10 @@
 }
 .field :is(input[type=checkbox], input[type=radio]) { flex-shrink: 0; width: 20px; height: 20px; }
 .field[data-invalid=true] :is(input, textarea):not([data-optional]):not(:disabled):placeholder-shown { border-color: #dc8b8b !important; }
-.instructions, .special, .refund, .field [data-incomplete] { margin-bottom: 16px; }
+.instructions, .field [data-incomplete] { margin-bottom: 16px; }
 .instructions p, .help { font-size: 14px; color: var(--muted); margin-top: 6px; }
 .help { margin-top: 12px; }
-.field [data-incomplete], .special, .refund { border: 1px solid #dcdfdc; border-radius: 12px; }
-.special, .refund { padding: 18px; }
-.special label { display: block; margin-top: 16px; }
-.special :is(input,textarea) { margin-top: 6px; }
-.refund, .refund label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.refund label:last-of-type { margin-left: auto; }
-.field .refund input { width: 76px !important; text-align: center; }
-.refund button { color: #b52c32; font-size: 14px; padding: 8px; }
+.field [data-incomplete] { border: 1px solid #dcdfdc; border-radius: 12px; }
 .field td input[type=text] { padding: 10px 6px !important; text-align: right; }
 .field button { min-height: 32px; }
 .add {
@@ -300,11 +293,8 @@
     .heading { margin-bottom: 22px; padding-bottom: 16px; }
     .heading h1 { font-size: 22px; }
     .field + .field { margin-top: 24px; }
-    .refund, .refund label { gap: 5px; font-size: 14px; }
     .field td input[type=text] { padding: 10px !important; text-align: left; }
     .field [data-incomplete] button { min-height: 36px; }
-    .special, .refund { padding: 12px; }
-    .field .refund input { width: 60px !important; padding: 9px !important; }
     .footer {
         position: fixed;
         inset-inline: 0;

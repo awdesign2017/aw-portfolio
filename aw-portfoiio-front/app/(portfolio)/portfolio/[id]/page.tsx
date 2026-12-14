@@ -126,7 +126,7 @@ function LoadForm({ id, userId, detail, preview, back }: Route) {
 }
 
 function stepTitle(step: number, fields: Question[]) {
-    const names: Record<string, string> = { parlor: '객실 정보', special: '스페셜 정보', refund: '취소 및 환불 규정', agreement: '안내 및 동의' };
+    const names: Record<string, string> = { parlor: '객실 정보', special: '부대시설 및 서비스', refund: '취소 및 환불 규정', agreement: '안내 및 동의' };
     const special = fields.find((q) => names[q.questionType]);
     if (special) return names[special.questionType];
     const defaults: Record<number, string> = { 0: '작성 안내', 1: '숙소 기본 정보', 2: '계정 및 기술 정보', 3: '디자인 및 이미지' };
@@ -190,7 +190,7 @@ function Editor({ userId, portfolio, questions, initial, initialId, detail, prev
         const container = document.getElementById(`field-${focusTarget.id}`);
         if (!container) return;
         const room = container.querySelector<HTMLElement>('[data-incomplete="true"]');
-        room?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
+        room?.querySelector<HTMLButtonElement>('button[data-room-toggle][aria-expanded="false"]')?.click();
         const frame = requestAnimationFrame(() => {
             const area = room || container;
             const inputs = Array.from(
@@ -198,7 +198,7 @@ function Editor({ userId, portfolio, questions, initial, initialId, detail, prev
                     'input:not(:disabled):not([readonly]):not([type="file"]):not([data-optional]), textarea:not(:disabled):not([data-optional])'
                 )
             );
-            const action = area.querySelector<HTMLElement>('[data-entry-action]:not(:disabled)');
+            const action = area.querySelector<HTMLElement>('[aria-invalid="true"], [data-entry-action]:not(:disabled)');
             const target =
                 action ||
                 inputs.find((el) => el.type !== 'checkbox' && el.type !== 'radio' && !el.value.trim()) ||
@@ -357,7 +357,7 @@ function Editor({ userId, portfolio, questions, initial, initialId, detail, prev
                             if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229 || e.shiftKey || locked) return;
                             if (!(e.target instanceof HTMLInputElement) || !['text', 'number', 'password', 'tel', 'email'].includes(e.target.type)) return;
                             e.preventDefault();
-                            if (!last && !showAll) next();
+                            if (!last && !showAll && !e.target.closest('[data-multi-entry]')) next();
                         }}
                     >
                         {(showAll ? steps : [step]).map((s) => (

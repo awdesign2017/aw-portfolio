@@ -110,6 +110,9 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
     const isComplete = missing.length === 0;
     const [open, setOpen] = useState(defaultOpen ?? !isComplete);
 
+    const [quick, setQuick] = useState(false);
+    const [weekday, setWeekday] = useState('');
+    const [weekend, setWeekend] = useState('');
     const update = (patch: Partial<Room>) => onChange({ ...room, ...patch });
 
     //요금 여러 칸 변경 (기존 값을 덮어쓰게 되면 확인)
@@ -123,6 +126,7 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
             next[season][day] = value;
         });
         update(next);
+        return true;
     };
 
     //주중 요금 → 금·토·일
@@ -199,16 +203,23 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
         .join(' · ');
 
     return (
-        <div id={room.id} data-incomplete={!isComplete} className={`scroll-mt-4 border rounded-lg ${isComplete ? 'border-gray-200' : 'border-gray-300'}`}>
+        <div
+            id={room.id}
+            data-incomplete={!isComplete}
+            className={`scroll-mt-4 border rounded-lg ${isComplete ? 'border-gray-200' : 'border-gray-300'}`}
+        >
             {/* 헤더 (클릭 시 접기/펼치기) */}
             <div className="flex items-center gap-2 p-3 sm:p-4">
                 <button
                     type="button"
                     className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    data-room-toggle
                     aria-expanded={open}
                     onClick={() => setOpen((prev) => !prev)}
                 >
-                    <span className="inline-flex w-7 h-7 shrink-0 items-center justify-center rounded-full bg-black text-white text-xs">{index + 1}</span>
+                    <span className="inline-flex w-7 h-7 shrink-0 items-center justify-center rounded-full bg-black text-white text-xs">
+                        {index + 1}
+                    </span>
                     <span className="flex-1 min-w-0">
                         <span className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-black truncate">{room.name?.trim() || `객실 ${index + 1}`}</span>
@@ -263,7 +274,9 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
 
                     <div>
                         <label className="block font-semibold mb-1">객실 설명</label>
-                        <p className="text-xs text-gray-500 mb-1">객실의 분위기, 주요 특징, 보이는 풍경, 제공되는 서비스 등을 자유롭게 작성해 주세요.</p>
+                        <p className="text-xs text-gray-500 mb-1">
+                            객실의 분위기, 주요 특징, 보이는 풍경, 제공되는 서비스 등을 자유롭게 작성해 주세요.
+                        </p>
                         <textarea
                             aria-label="객실 설명"
                             value={room.desc}
@@ -336,7 +349,9 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
 
                     <div>
                         <label className="block font-semibold mb-1">객실 비품</label>
-                        <p className="text-xs text-gray-500 mb-1">있는 비품을 눌러 선택하고, 목록에 없는 비품은 아래에 쉼표(,)로 구분해 추가해 주세요.</p>
+                        <p className="text-xs text-gray-500 mb-1">
+                            있는 비품을 눌러 선택하고, 목록에 없는 비품은 아래에 쉼표(,)로 구분해 추가해 주세요.
+                        </p>
                         {!readOnly && (
                             <div className="flex flex-wrap gap-1.5 mb-2">
                                 {AMENITY_PRESETS.map((item) => {
@@ -371,6 +386,64 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
                         <label className="block font-semibold mb-1">요금</label>
                         {!readOnly && (
                             <>
+                                <button
+                                    type="button"
+                                    className="text-sm underline underline-offset-4 mb-2 text-[#216252]"
+                                    aria-expanded={quick}
+                                    onClick={() => setQuick(!quick)}
+                                >
+                                    {quick ? '간편 입력 접기' : '전 시즌 요금 간편 입력'}
+                                </button>
+                                {quick && (
+                                    <div className="bg-[#f4f7f5] rounded-xl p-3 mb-3 text-sm">
+                                        <p className="mb-2">
+                                            비수기·준성수기·성수기에 같은 요금을 채워요. 금·토를 비우면 모든 요일에 같은 금액이 적용돼요.
+                                        </p>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <label>
+                                                주중·일 (원)
+                                                <input
+                                                    data-optional
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    placeholder="150,000"
+                                                    value={formatNumber(weekday)}
+                                                    onChange={(e) => setWeekday(toDigits(e.target.value))}
+                                                />
+                                            </label>
+                                            <label>
+                                                금·토 (원)
+                                                <input
+                                                    data-optional
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    placeholder="주중과 동일"
+                                                    value={formatNumber(weekend)}
+                                                    onChange={(e) => setWeekend(toDigits(e.target.value))}
+                                                />
+                                            </label>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="bg-black text-white rounded-lg p-2 w-full mt-3"
+                                            disabled={!weekday}
+                                            onClick={() => {
+                                                const applied = applyPrices(
+                                                    SEASONS.flatMap(({ key: season }) =>
+                                                        DAYS.map(({ key: day }) => ({
+                                                            season,
+                                                            day,
+                                                            value: day === 'fri' || day === 'sat' ? weekend || weekday : weekday,
+                                                        }))
+                                                    )
+                                                );
+                                                if (applied) setQuick(false);
+                                            }}
+                                        >
+                                            요금표에 적용
+                                        </button>
+                                    </div>
+                                )}
                                 <p className="text-xs text-gray-500 mb-2">엑셀 요금표의 숫자 칸을 복사해 칸에 붙여넣으면 한 번에 입력됩니다.</p>
                                 <div className="flex flex-wrap gap-2 mb-3">
                                     <button
@@ -405,7 +478,10 @@ export default function RoomCard({ room, index, readOnly, canRemove, defaultOpen
                                 <tbody className="block md:table-row-group">
                                     {SEASONS.map(({ key: season, label }, rowIndex) => (
                                         <tr key={season} className="mt-4 grid grid-cols-2 gap-2 md:table-row">
-                                            <th scope="row" className="col-span-2 text-left text-sm font-semibold text-gray-700 pr-2 whitespace-nowrap">
+                                            <th
+                                                scope="row"
+                                                className="col-span-2 text-left text-sm font-semibold text-gray-700 pr-2 whitespace-nowrap"
+                                            >
                                                 {label}
                                             </th>
                                             {DAYS.map(({ key: day, label: dayLabel }, colIndex) => (

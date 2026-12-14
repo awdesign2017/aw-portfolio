@@ -1,5 +1,8 @@
 import { createEmptyRoom, getMissingRoomFields, type Room } from '@/components/RoomCard';
 
+import { facilityIssue, type Special } from './facilityOptions';
+import { restoreRefunds, refundProblem, type Refund } from './refundRules';
+
 export interface Question {
     id: string;
     step: number;
@@ -18,11 +21,15 @@ export interface Question {
 export interface Answers {
     [key: string]: unknown;
     rooms: Room[];
-    specials: { id: string; name: string; desc: string }[];
-    refunds: { id: string; day: string; percent: string }[];
+    specials: Special[];
+    noSpecials?: boolean;
+    refunds: Refund[];
+    peakRefunds?: Refund[];
+    refundNote?: string;
 }
 
 export function restoreAnswers(data: Partial<Answers> = {}): Answers {
+    const { peakRefunds, ...base } = data;
     const rooms = data.rooms?.map((room, index) => {
         const empty = createEmptyRoom(String(room.id || `room-${index + 1}`));
         const prices = (key: 'priceLow' | 'priceMid' | 'priceHigh') => {
@@ -47,17 +54,13 @@ export function restoreAnswers(data: Partial<Answers> = {}): Answers {
         };
     });
     return {
-        ...data,
+        ...base,
         rooms: rooms?.length ? rooms : [createEmptyRoom('room-1')],
-        specials: data.specials?.length
-            ? data.specials.map((s, i) => ({ id: String(s.id || `special-${i + 1}`), name: s.name ?? '', desc: s.desc ?? '' }))
-            : [{ id: 'special-1', name: '', desc: '' }],
-        refunds: data.refunds?.length
-            ? data.refunds.map((r, i) => ({ id: String(r.id || `refund-${i + 1}`), day: String(r.day ?? ''), percent: String(r.percent ?? '') }))
-            : [
-                  { id: 'refund-1', day: '', percent: '' },
-                  { id: 'refund-2', day: '', percent: '' },
-              ],
+        specials: (data.specials || [])
+            .filter((s) => s.preset || s.name || s.desc || s.manual)
+            .map((s, i) => ({ ...s, id: String(s.id || 'special-' + (i + 1)), name: s.name ?? '', desc: s.desc ?? '' })),
+        refunds: restoreRefunds(data.refunds),
+        ...(peakRefunds?.length ? { peakRefunds: restoreRefunds(peakRefunds) } : {}),
     };
 }
 
@@ -72,6 +75,22 @@ export function issueFor(q: Question, answers: Answers): string | undefined {
             return `최소 ${q.minLength}자 이상 입력해 주세요.`;
         }
     }
+    if (q.questionType === 'special') {
+        if (!answers.specials.length && !answers.noSpecials && q.isRequired) return '운영 중인 시설 또는 해당 없음을 선택해 주세요.';
+        for (const item of answers.specials) {
+            const issue = facilityIssue(item);
+            if (issue) return issue;
+        }
+        return;
+    }
+    if (q.questionType === 'refund') {
+        if (!q.isRequired && !answers.peakRefunds && answers.refunds.length === 2 && !answers.refunds.some((r) => r.enabled || r.percent)) return;
+        const base = refundProblem(answers.refunds);
+        if (base) return '기본 · ' + base.message;
+        const peak = answers.peakRefunds && refundProblem(answers.peakRefunds);
+        if (peak) return '성수기 · ' + peak.message;
+        return;
+    }
     if (!q.isRequired) return;
     switch (q.questionType) {
         case 'parlor': {
@@ -83,13 +102,6 @@ export function issueFor(q: Question, answers: Answers): string | undefined {
             }
             break;
         }
-        case 'special':
-            if (!answers.specials.length || answers.specials.some((s) => blank(s.name) || blank(s.desc))) return '스페셜명과 설명을 입력해 주세요.';
-            break;
-        case 'refund':
-            if (answers.refunds.length < 2 || answers.refunds.some((r, i) => (i > 0 && blank(r.percent)) || (i > 1 && blank(r.day))))
-                return '방문일과 환불 비율을 확인해 주세요.';
-            break;
         case 'file':
             if (!Array.isArray(value) || !value.some((f) => f.fileId || f.file)) return '파일을 첨부해 주세요.';
             break;
