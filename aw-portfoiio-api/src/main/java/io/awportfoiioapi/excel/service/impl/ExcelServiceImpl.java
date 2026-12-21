@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -197,7 +198,9 @@ public class ExcelServiceImpl implements ExcelService {
                     headerRow.createCell(colIdx + 0).setCellValue("스페셜명");
                     headerRow.createCell(colIdx + 1).setCellValue("스페셜설명");
     
-                    if (specials != null) {
+                    if (Boolean.TRUE.equals(responseMap.get("noSpecials"))) {
+                        setWrapCell(dataRow, colIdx, "해당 없음", wrapStyle);
+                    } else if (specials != null) {
     
                         String names = numberedLines(specials.stream()
                                 .map(s -> text(s.get("name")))
@@ -218,35 +221,14 @@ public class ExcelServiceImpl implements ExcelService {
                 // ===================== 환불 =====================
                 if ("REFUND".equals(optionsType)) {
     
-                    List<Map<String, Object>> refunds =
-                            (List<Map<String, Object>>) responseMap.get("refunds");
-    
                     headerRow.createCell(colIdx).setCellValue("환불기준 및 퍼센트");
-    
-                    if (refunds != null) {
-    
-                        String refundTexts = refunds.stream()
-                                .map(r -> {
-    
-                                    String id = String.valueOf(r.getOrDefault("id", ""));
-                                    String day = String.valueOf(r.getOrDefault("day", ""));
-                                    String percent = String.valueOf(r.getOrDefault("percent", ""));
-    
-                                    String base;
-    
-                                    if ("refund-1".equals(id)) {
-                                        base = "방문당일 총 금액의";
-                                    } else {
-                                        base = "방문 " + day + "일 전 총 금액의";
-                                    }
-    
-                                    return base + " " + percent + "% 환불";
-                                })
-                                .collect(Collectors.joining(", "));
-    
-                        dataRow.createCell(colIdx).setCellValue(refundTexts);
-                    }
-    
+                    List<String> lines = new ArrayList<>();
+                    appendPolicy(lines, "기본", responseMap.get("refunds"));
+                    appendPolicy(lines, "성수기", responseMap.get("peakRefunds"));
+                    String note = text(responseMap.get("refundNote"));
+                    if (!note.isEmpty()) lines.add("추가 안내 · " + note);
+                    setWrapCell(dataRow, colIdx, String.join("\n", lines), wrapStyle);
+
                     colIdx++;
                     continue;
                 }
@@ -515,6 +497,33 @@ public class ExcelServiceImpl implements ExcelService {
             sb.append("[").append(i + 1).append("] ").append(value == null || value.isBlank() ? "(미입력)" : value);
         }
         return sb.toString();
+    }
+
+    private static void appendPolicy(List<String> lines, String season, Object raw) {
+        if (!(raw instanceof List<?> rows) || rows.isEmpty()) return;
+        // 구형 양식에는 수수료가 없어 첫 행이 당일, 다음 행이 방문 N일 전입니다.
+        boolean hasFeeRow = rows.size() >= 2 && rows.get(1) instanceof Map<?, ?> second && text(second.get("day")).isEmpty();
+        int sameDay = hasFeeRow ? 1 : 0;
+        List<String> rates = new ArrayList<>();
+        String fee = "";
+        for (int i = 0; i < rows.size(); i++) {
+            if (!(rows.get(i) instanceof Map<?, ?> row)) continue;
+            String percent = text(row.get("percent"));
+            if (percent.isEmpty()) continue;
+            if (i < sameDay) {
+                fee = percent + "%";
+            } else if (i == sameDay) {
+                rates.add("방문 당일 " + percent + "% 환불");
+            } else if (!text(row.get("day")).isEmpty()) {
+                rates.add("방문 " + text(row.get("day")) + "일 전 " + percent + "% 환불");
+            }
+        }
+        if (fee.isEmpty() && rates.isEmpty()) return;
+        lines.add("[" + season + "] 기본 취소 수수료 " + (fee.isEmpty() ? "없음" : fee));
+        // 두 시즌의 14일 표도 엑셀의 행 높이 제한 안에서 보이도록 묶습니다.
+        for (int i = 0; i < rates.size(); i += 3) {
+            lines.add(String.join(" / ", rates.subList(i, Math.min(i + 3, rates.size()))));
+        }
     }
 
     private static void setWrapCell(Row row, int colIdx, String value, CellStyle style) {

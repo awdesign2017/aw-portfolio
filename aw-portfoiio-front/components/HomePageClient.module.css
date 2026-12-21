@@ -1,0 +1,232 @@
+.home {
+    --gutter: max(6%, (100% - 1600px) / 2);
+    font-family: 'Pretendard Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    color: #191a1b;
+    letter-spacing: -.02em;
+}
+
+.account,
+.login {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.login {
+    gap: 7px;
+    border: 1px solid rgb(255 255 255 / 60%);
+    border-radius: 50px;
+    padding: 10px 20px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.login:hover {
+    color: #181818;
+    background: white;
+}
+
+.gallery {
+    padding: clamp(44px, 6svh, 86px) var(--gutter) 48px;
+}
+
+.toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 22px;
+    flex-wrap: wrap;
+    margin-bottom: 32px;
+}
+
+.toolbar h2 {
+    display: flex;
+    align-items: flex-start;
+    font-size: clamp(42px, 3.6vw, 64px);
+    font-weight: 650;
+    letter-spacing: -.055em;
+    line-height: 1.1;
+}
+
+.toolbar sup {
+    top: 0;
+    margin: 5px 0 0 8px;
+    font-size: .38em;
+    line-height: 1.3;
+    font-weight: 550;
+    letter-spacing: -.03em;
+}
+
+.filters {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.filter {
+    padding: 10px clamp(18px, 1.55vw, 28px);
+    border-radius: 50px;
+    background: #f4f4f4;
+    font-weight: 550;
+    font-size: 15px;
+    color: #48494b;
+    transition: background .2s;
+}
+
+.filter:hover {
+    background: #e6e6e6;
+}
+
+.filter[aria-pressed=true] {
+    color: white;
+    background: #191a1b;
+}
+
+.callout {
+    display: flex;
+    gap: 8px 20px;
+    flex-wrap: wrap;
+    align-items: baseline;
+    margin-bottom: 30px;
+    color: #606060;
+    word-break: keep-all;
+}
+
+.callout h3 {
+    font-weight: 650;
+    font-size: 20px;
+    color: #191a1b;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 44px clamp(20px, 1.8vw, 34px);
+    align-items: start;
+}
+
+.card {
+    text-align: left;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.thumbnail {
+    display: block;
+    overflow: hidden;
+    aspect-ratio: 1.85;
+    border-radius: 14px;
+    background: #f4f4f4;
+}
+
+.caption {
+    display: block;
+    padding: 19px 2px 0;
+    line-height: 1.6;
+}
+
+.caption > strong {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-weight: 650;
+    letter-spacing: -.04em;
+}
+
+.caption .tag {
+    padding: 4px 10px;
+    margin-right: 2px;
+    font-size: 13px;
+    background: #f4f4f4;
+    color: #505254;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .thumbnail img,
+    .card svg {
+        transition: transform .45s ease;
+    }
+    .card:hover img, .card:focus-visible img {
+        transform: scale(1.05);
+    }
+    .card:hover svg {
+        transform: translate(2px, -2px);
+    }
+}
+
+@media (max-width: 1023px) {
+    .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .account {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+    .account > span {
+        max-width: 14ch;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 767px) {
+    .account {
+        gap: 8px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
+    .account[data-signed-in] {
+        grid-column: 1 / -1;
+        justify-content: space-between;
+        gap: 6px;
+    }
+    .account > span {
+        flex: 1;
+        max-width: none;
+        font-size: 13px;
+    }
+    .account button {
+        font-size: 12px;
+    }
+    .account[data-signed-in] .login {
+        padding: 7px 10px;
+    }
+    .account[data-signed-in] .login svg {
+        display: none;
+    }
+    .login {
+        font-size: 13px;
+        padding: 8px 13px;
+        gap: 4px;
+    }
+    .login svg {
+        width: 16px;
+    }
+    .gallery {
+        padding-top: 36px;
+    }
+    .toolbar {
+        display: block;
+        margin-bottom: 22px;
+    }
+    .toolbar h2 {
+        font-size: 36px;
+        margin-bottom: 20px;
+    }
+    .filters {
+        gap: 5px;
+    }
+    .filter {
+        flex: 1 0 auto;
+        max-width: 90px;
+        font-size: clamp(12px, 3.4vw, 14px);
+        padding: 10px clamp(5px, calc(4vw - 8px), 14px);
+    }
+}
+
+@media (max-width: 640px) {
+    .grid {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 28px;
+    }
+}

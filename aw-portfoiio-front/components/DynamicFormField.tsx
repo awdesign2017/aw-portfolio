@@ -89,6 +89,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
     const { request } = useRequest();
 
     //썸네일
+    const [showPassword, setShowPassword] = useState(false);
     const [showPreview, setShowPreview] = useState(false);
     const previewRef = useRef<HTMLDivElement>(null);
 
@@ -103,7 +104,6 @@ export default function DynamicFormField({ question, value, onChange, error, dis
 
     //기존 파일 다운로드
     const downloadFile = async (value: { url: string; name: string }) => {
-        console.log(value);
         const fullUrl = value.url;
         const parsedUrl = new URL(fullUrl);
         const filePath = parsedUrl.pathname.slice(1);
@@ -111,7 +111,6 @@ export default function DynamicFormField({ question, value, onChange, error, dis
         await request(
             () => SubmissionService.fileGet(filePath),
             (res) => {
-                console.log('res', res);
                 const blob = new Blob([res.data]);
 
                 const url = window.URL.createObjectURL(blob);
@@ -175,31 +174,10 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                     type="text"
                     inputMode={isNumber ? 'numeric' : 'text'}
                     value={value ?? ''}
-                    onChange={(e) => {
-                        let filtered = e.target.value;
-                        if (isNumber) {
-                            // 숫자만 허용
-                            filtered = filtered.replace(/[^0-9]/g, '');
-                        } else {
-                            // 마이너스만 제거
-                            filtered = filtered.replace(/-/g, '');
-                        }
-                        onChange(filtered);
-                    }}
-                    onKeyDown={(e) => {
-                        if (isNumber) {
-                            // 숫자가 아닌 키 차단 (백스페이스, 화살표 등은 허용)
-                            if (!/^[0-9]$/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key)) {
-                                e.preventDefault();
-                            }
-                        } else {
-                            if (e.key === '-' || e.key === 'Subtract') {
-                                e.preventDefault();
-                            }
-                        }
-                    }}
+                    aria-label={question.title}
+                    onChange={(e) => onChange(isNumber ? e.target.value.replace(/[^0-9]/g, '') : e.target.value)}
                     className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-black transition-all ${error ? 'border-red-500 focus:ring-red-500' : 'border-gray-300'}`}
-                    placeholder={(parsedOptions as any)?.placeholder || `${question.title}을(를) 입력하세요`}
+                    placeholder={(parsedOptions as any)?.placeholder || `${question.title} 입력`}
                     maxLength={question.maxLength}
                     disabled={disabled}
                 />
@@ -237,18 +215,11 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                 </label>
                 <textarea
                     value={value ?? ''}
-                    onChange={(e) => {
-                        const filtered = e.target.value.replace(/-/g, '');
-                        onChange(filtered);
-                    }}
-                    onKeyDown={(e) => {
-                        if (e.key === '-' || e.key === 'Subtract') {
-                            e.preventDefault();
-                        }
-                    }}
+                    aria-label={question.title}
+                    onChange={(e) => onChange(e.target.value)}
                     rows={6}
                     className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-black transition-all ${error ? 'border-red-500 focus:ring-red-500' : 'border-gray-300'}`}
-                    placeholder={(parsedOptions as any)?.placeholder || `${question.title}을(를) 입력하세요`}
+                    placeholder={(parsedOptions as any)?.placeholder || `${question.title} 입력`}
                     maxLength={question.maxLength}
                     disabled={disabled}
                 />
@@ -261,7 +232,6 @@ export default function DynamicFormField({ question, value, onChange, error, dis
     if (questionType === 'multi_text') {
         const isNumber = (parsedOptions as any)?.isNumber === true;
         const isIdPassword = (parsedOptions as any)?.isIdPassword === true;
-        const [showPassword, setShowPassword] = useState(false);
 
         const placeholders = {
             placeholder1: (parsedOptions as any)?.placeholder1 || (isIdPassword ? '아이디를 입력하세요' : `${question.title} 을(를) 입력하세요`),
@@ -300,6 +270,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                     type="text"
                     inputMode={isNumber ? 'numeric' : 'text'}
                     value={values[0]}
+                    aria-label={placeholders.placeholder1}
                     onChange={(e) => {
                         let filtered = e.target.value;
                         if (isNumber) {
@@ -312,16 +283,6 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                         const newValue: [string, string] = [filtered, values[1]];
                         onChange(newValue);
                     }}
-                    onKeyDown={
-                        isNumber
-                            ? (e) => {
-                                  // 숫자가 아닌 키 차단
-                                  if (!/^[0-9]$/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key)) {
-                                      e.preventDefault();
-                                  }
-                              }
-                            : undefined
-                    }
                     className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-black transition-all ${error ? 'border-red-500 focus:ring-red-500' : 'border-gray-300'}`}
                     placeholder={placeholders.placeholder1}
                     maxLength={question.maxLength}
@@ -334,6 +295,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                         type={isIdPassword && !showPassword ? 'password' : 'text'}
                         inputMode={isNumber ? 'numeric' : 'text'}
                         value={values[1]}
+                        aria-label={placeholders.placeholder2}
                         onChange={(e) => {
                             let filtered = e.target.value;
                             if (isNumber) {
@@ -346,16 +308,6 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                             const newValue: [string, string] = [values[0], filtered];
                             onChange(newValue);
                         }}
-                        onKeyDown={
-                            isNumber
-                                ? (e) => {
-                                      // 숫자가 아닌 키 차단
-                                      if (!/^[0-9]$/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key)) {
-                                          e.preventDefault();
-                                      }
-                                  }
-                                : undefined
-                        }
                         className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-black transition-all ${isIdPassword ? 'pr-12' : ''} ${error ? 'border-red-500 focus:ring-red-500' : 'border-gray-300'}`}
                         placeholder={placeholders.placeholder2}
                         maxLength={question.maxLength}
@@ -415,6 +367,17 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                     {question.description && <span className="block text-sm text-gray-600 mt-1">{question.description}</span>}
                 </label>
                 <div
+                    role="button"
+                    data-entry-action
+                    aria-disabled={disabled}
+                    aria-label={question.title + ' 파일 선택'}
+                    tabIndex={disabled ? -1 : 0}
+                    onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (!disabled) inputRef.current?.click();
+                        }
+                    }}
                     onClick={() => {
                         if (!disabled) inputRef.current?.click();
                     }}
@@ -423,6 +386,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                     }}
                     onDrop={(e) => {
                         e.preventDefault();
+                        if (disabled) return;
                         const files = Array.from(e.dataTransfer.files || []);
                         files.forEach((file) => onChange(file));
                     }}
@@ -439,6 +403,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                         onChange={(e) => {
                             const files = Array.from(e.target.files || []);
                             files.forEach((file) => onChange(file));
+                            e.target.value = '';
                         }}
                         className="hidden"
                     />
@@ -602,16 +567,6 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                                                 },
                                             });
                                         }}
-                                        onKeyDown={
-                                            (option as any).isPrice
-                                                ? (e) => {
-                                                      // 숫자가 아닌 키 차단
-                                                      if (!/^[0-9]$/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key)) {
-                                                          e.preventDefault();
-                                                      }
-                                                  }
-                                                : undefined
-                                        }
                                         placeholder={(option as any)?.placeholder || `${option.label} 주소나 계정을 입력하세요`}
                                         className="mt-3 w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
                                     />
@@ -714,20 +669,16 @@ export default function DynamicFormField({ question, value, onChange, error, dis
 
     // 주소 검색 
     if (questionType === 'addr') {
-        const [fullAddress, setFullAddress] = useState(value?.address || '');
-        const [detailAddress, setDetailAddress] = useState(value?.detail || '');
-        const [zonecode, setZonecode] = useState(value?.zonecode || '');
-
-        useEffect(() => {
-            if (!value) return;
-
-            setFullAddress(value.address || '');
-            setDetailAddress(value.detail || '');
-            setZonecode(value.zonecode || '');
-        }, [value?.address, value?.detail, value?.zonecode]);
+        const fullAddress = value?.address ?? '';
+        const detailAddress = value?.detail ?? '';
+        const zonecode = value?.zonecode ?? '';
 
         // 주소 검색
         const handleSearchAddress = () => {
+            if (!window.daum?.Postcode) {
+                alert('주소 검색 서비스를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
+                return;
+            }
             new window.daum.Postcode({
                 oncomplete: function (data: any) {
                     let fullAddr = data.address;
@@ -735,19 +686,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                         if (data.bname) fullAddr += ` (${data.bname})`;
                         if (data.buildingName) fullAddr += `, ${data.buildingName}`;
                     }
-                    const newZonecode = data.zonecode;
-                    setZonecode(newZonecode);
-                    setFullAddress(fullAddr);
-                    // 상세주소는 선택사항 - 현재 입력된 값 유지하거나 빈 문자열
-                    const currentDetail = detailAddress || '';
-                    setDetailAddress(currentDetail);
-
-                    // 즉시 부모에게 완전한 객체 전달
-                    onChange({
-                        address: fullAddr,
-                        detail: currentDetail,
-                        zonecode: newZonecode,
-                    });
+                    onChange({ address: fullAddr, detail: detailAddress, zonecode: data.zonecode });
                 },
             }).open();
         };
@@ -778,19 +717,20 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                     {question.description && <span className="block text-sm text-gray-600 mt-1">{question.description}</span>}
                 </label>
 
-                <div className="flex flex-col sm:flex-row gap-2 w-full">
-                    <input value={zonecode} readOnly className="w-24 px-3 py-3 border-1 rounded-lg border-gray-300 bg-gray-100" placeholder="우편번호" disabled={disabled} />
-                    <input value={fullAddress} readOnly className="flex-1 px-4 py-3 border-1 rounded-lg border-gray-300 bg-gray-100" placeholder="주소" disabled={disabled} />
-                    <button type="button" onClick={handleSearchAddress} className="w-16 px-4 py-2 bg-black text-white rounded-lg text-sm font-semibold hover:bg-gray-800 transition-all" disabled={disabled}>
-                        검색
+                <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[7rem_minmax(0,1fr)_auto] gap-2">
+                    <input value={zonecode} readOnly aria-label="우편번호" className="min-w-0 px-3 py-3 border-1 rounded-lg border-gray-300 bg-gray-100" placeholder="우편번호" disabled={disabled} />
+                    <input value={fullAddress} readOnly aria-label="주소" className="min-w-0 col-span-2 order-last sm:order-none sm:col-span-1 px-4 py-3 border-1 rounded-lg border-gray-300 bg-gray-100" placeholder="주소" disabled={disabled} />
+                    <button type="button" data-entry-action onClick={handleSearchAddress} className="whitespace-nowrap px-4 py-2 bg-black text-white rounded-lg text-sm font-semibold hover:bg-gray-800 transition-all" disabled={disabled}>
+                        주소 검색
                     </button>
                 </div>
 
                 <input
                     type="text"
+                    data-optional
+                    aria-label="상세주소"
                     value={detailAddress}
                     onChange={(e) => {
-                        setDetailAddress(e.target.value);
                         onChange({
                             address: fullAddress,
                             detail: e.target.value,
@@ -841,8 +781,8 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                 )}
 
                 {/* 동의 체크박스 */}
-                <div className="border-gray-200 pt-6">
-                    <div className="flex items-start gap-4 border-gray-300 rounded-lg transition-all">
+                <div className="border-gray-200 pt-2">
+                    <label className="flex items-start gap-3 cursor-pointer">
                         <input type="checkbox" disabled={disabled} checked={currentValue.agreed || false} onChange={(e) => onChange({ agreed: e.target.checked })} className="w-5 h-5 mt-1 text-black border-2 border-gray-400 rounded focus:ring-2 focus:ring-black cursor-pointer" />
                         <div className="flex-1">
                             <span className="text-lg font-semibold text-black">
@@ -851,7 +791,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                             </span>
                             <p className="text-sm text-gray-600 mt-1">동의하셔야 다음 단계로 진행하실 수 있습니다.</p>
                         </div>
-                    </div>
+                    </label>
                 </div>
 
                 {error && <p className="text-sm text-red-500 text-center">{error}</p>}

@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
+import HomeHero from './HomeHero';
+import styles from './HomePageClient.module.css';
 import { useRouter } from 'next/navigation';
 import { tokenStore } from '@/services/tokenStore';
-import { useRequest } from '@/hooks/useRequest';
 import { userState } from '@/store/user';
 import { useRecoilValue, useSetRecoilState } from 'recoil';
 import axios from 'axios';
@@ -77,18 +78,17 @@ export type HomePagePreset = {
 };
 
 export default function HomePageClient({
-    slides,
+    collectionSlides,
     preset,
     className,
 }: {
-    slides: HomeSlide[];
+    collectionSlides?: HomeSlide[];
     preset?: HomePagePreset;
     className?: string;
 }) {
     const router = useRouter();
 
-    //hooks
-    const { request } = useRequest();
+    const isHome = !collectionSlides;
 
     // 설명 텍스트 포맷팅 (bold, #태그 처리)
     const renderDescriptionWithBold = (text: string) => {
@@ -115,7 +115,7 @@ export default function HomePageClient({
                 );
             }
             if (part.startsWith('#') && part.length > 1) {
-                const colorClass = tagClassMap[part] ?? 'bg-gray-100 text-gray-700';
+                const colorClass = isHome ? styles.tag : tagClassMap[part] ?? 'bg-gray-100 text-gray-700';
                 return (
                     <span key={index} className={`inline-flex items-center px-2 py-0.5 mr-1 text-xs rounded-full ${colorClass}`}>
                         {part}
@@ -131,11 +131,13 @@ export default function HomePageClient({
     const setUser = useSetRecoilState(userState);
 
     // 일반 상태
-    const [categories, setCategories] = useState<Category[]>([]);
+    const [allCategories, setAllCategories] = useState<Category[]>([]);
+    const categories = allCategories.filter((cat) => !preset?.hiddenCategoryNames?.includes(cat.name));
     const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
     const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
-    const [isInitialLoad, setIsInitialLoad] = useState(true); // 초기 로드 체크
+    const [loadError, setLoadError] = useState(false);
+    const [retry, setRetry] = useState(0);
     const [categoriesLoaded, setCategoriesLoaded] = useState(false);
 
     // 미리보기 팝업 상태
@@ -165,117 +167,60 @@ export default function HomePageClient({
         };
     }, [showPreview]);
 
-    // 카테고리/포트폴리오
-    const fetchCategories = async () => {
-        await request(
-            () => PortfolioService.getCategorySelect(),
-            (res) => {
-                const allCategories: Category[] = res.data;
-
-                // lockedCategory가 있으면 해당 카테고리만 노출 + 강제 선택
-                if (preset?.lockedCategorySlug != null || preset?.lockedCategoryName) {
-                    let locked: Category | undefined;
-
-                    // 1) slug로 먼저 찾기
-                    if (preset.lockedCategorySlug != null) {
-                        locked = allCategories.find((cat) => Number(cat.slug) === preset.lockedCategorySlug);
-                    }
-
-                    // 2) slug로 못 찾았으면 name으로 fallback
-                    if (!locked && preset.lockedCategoryName) {
-                        locked = allCategories.find((cat) => cat.name === preset.lockedCategoryName);
-                    }
-
-                    if (locked) {
-                        setCategories(preset?.hideOtherCategories ? [locked] : allCategories);
-                        setSelectedCategory(locked.id);
-                    } else {
-                        // 못 찾으면 노출할 카테고리가 없으므로 빈 상태로 둡니다.
-                        setCategories([]);
-                        setSelectedCategory(null);
-                    }
-
-                    return;
-                }
-
-                const visibleCategories =
-                    preset?.hiddenCategoryNames && preset.hiddenCategoryNames.length > 0
-                        ? allCategories.filter((cat) => !preset.hiddenCategoryNames!.includes(cat.name))
-                        : allCategories;
-
-                setCategories(visibleCategories);
-
-                // 초기 로드 시 특정 카테고리를 자동으로 선택 (기존 메인: 독채형)
-                if (preset?.autoSelectCategoryName) {
-                    const target = visibleCategories.find((cat) => cat.name === preset.autoSelectCategoryName);
-                    if (target) {
-                        setSelectedCategory(target.id);
-                    }
-                }
-            },
-            { ignoreErrorRedirect: true }
-        );
-
-        setCategoriesLoaded(true);
-    };
-
-    // 초기 로드
+    // 초기 카테고리가 결정된 뒤에만 목록을 요청합니다.
     useEffect(() => {
-        fetchCategories();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+        let cancelled = false;
+        setCategoriesLoaded(false);
+        setLoadError(false);
+        setLoading(true);
+        PortfolioService.getCategorySelect()
+            .then(({ data }: { data: Category[] }) => {
+                if (cancelled) return;
+                if (preset?.lockedCategorySlug != null || preset?.lockedCategoryName) {
+                    const locked = data.find((cat) => Number(cat.slug) === preset.lockedCategorySlug)
+                        ?? data.find((cat) => cat.name === preset.lockedCategoryName);
+                    setAllCategories(locked ? (preset.hideOtherCategories ? [locked] : data) : []);
+                    setSelectedCategory(locked?.id ?? null);
+                } else {
+                    const visible = data.filter((cat) => !preset?.hiddenCategoryNames?.includes(cat.name));
+                    setAllCategories(data);
+                    setSelectedCategory(visible.find((cat) => cat.name === preset?.autoSelectCategoryName)?.id ?? null);
+                }
+                setCategoriesLoaded(true);
+            })
+            .catch(() => {
+                if (!cancelled) setLoadError(true);
+            });
+        return () => { cancelled = true; };
+    }, [preset, retry]);
 
-    const fetchPortfolios = useCallback(async () => {
-        // locked 페이지는 selectedCategory가 정해지기 전 "전체(null)" 호출을 막습니다.
+    useEffect(() => {
+        if (!categoriesLoaded) return;
         if (preset?.requireSelectedCategory && !selectedCategory) {
-            if (categoriesLoaded && isInitialLoad) {
-                setLoading(false);
-                setIsInitialLoad(false);
-                setPortfolios([]);
-            }
+            setPortfolios([]);
+            setLoading(false);
             return;
         }
 
-        try {
-            // 초기 로드일 때만 로딩 상태 표시
-            if (isInitialLoad) {
-                setLoading(true);
-            }
-
-            await request(
-                () => PortfolioService.getUser(true, selectedCategory ?? null),
-                (res) => {
-                    const rawPortfolios: Portfolio[] = res.data;
-                    const excludeNames = preset?.excludePortfolioCategoryNames ?? [];
-
-                    if (excludeNames.length === 0) {
-                        setPortfolios(rawPortfolios);
-                        return;
-                    }
-
-                    const filtered = rawPortfolios.filter((portfolio) => {
-                        const categoryName = portfolio.category?.name;
-                        if (!categoryName) return true;
-                        return !excludeNames.includes(categoryName);
-                    });
-
-                    setPortfolios(filtered);
-                },
-                { ignoreErrorRedirect: true }
-            );
-        } catch (error) {
-            console.error('Failed to fetch portfolios:', error);
-        } finally {
-            if (isInitialLoad) {
-                setLoading(false);
-                setIsInitialLoad(false);
-            }
-        }
-    }, [selectedCategory, isInitialLoad, preset?.requireSelectedCategory, categoriesLoaded]);
-
-    useEffect(() => {
-        fetchPortfolios();
-    }, [fetchPortfolios]);
+        // 빠르게 필터를 전환해도 이전 응답이 새 결과를 덮어쓰지 않도록 합니다.
+        let cancelled = false;
+        setLoadError(false);
+        setLoading(true);
+        PortfolioService.getUser(true, selectedCategory)
+            .then(({ data }: { data: Portfolio[] }) => {
+                if (cancelled) return;
+                const excluded = allCategories.filter((cat) => preset?.excludePortfolioCategoryNames?.includes(cat.name));
+                setPortfolios(data.filter((item) => !preset?.excludePortfolioCategoryNames?.includes(item.category?.name ?? '')
+                    && !excluded.some((cat) => String(cat.id) === String(item.categoryId))));
+            })
+            .catch(() => {
+                if (!cancelled) setLoadError(true);
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => { cancelled = true; };
+    }, [categoriesLoaded, allCategories, selectedCategory, preset]);
 
     // 인증 초기화
     const handleClearAuth = async () => {
@@ -323,50 +268,12 @@ export default function HomePageClient({
         setIsPreviewLoading(false);
     };
 
-    const categoryCallouts: Record<string, { title: string; description: React.ReactNode }> = {
-        고급형: {
-            title: '프리미엄 고급형 타입',
-            description: (
-                <>
-                    본 타입은 고급형(주문형) 제작 타입으로, <br /> 각 숙소의 브랜드 방향에 맞춰 화면 구성과 기능을 맞춤 설계한 커스텀 프로젝트입니다.
-                </>
-            ),
-        },
-        표준형: {
-            title: '표준형 타입',
-            description: (
-                <>
-                    깔끔하고 정돈된 디자인으로 <br className="md:hidden" />
-                    컨셉과 규모에 구애받지 않고
-                    <br />
-                    범용적으로 활용 가능한 타입입니다.
-                </>
-            ),
-        },
-        무드형: {
-            title: '무드형 타입',
-            description: <>어둡고 차분한 톤으로 세련된 느낌을 전달하고 싶은 숙소에게 적합한 타입입니다.</>,
-        },
-        테마형: {
-            title: '테마형 타입',
-            description: (
-                <>
-                    차별화된 구조와 디자인 요소로 <br className="md:hidden" />
-                    컨셉이 명확한 숙소에게 적합한 타입입니다.
-                </>
-            ),
-        },
-        컨셉형: {
-            title: '컨셉형 타입',
-            description: (
-                <>
-                    독창적인 구조와 특이한 효과로 <br className="md:hidden" />
-                    강렬한 인상을 남기고자 하는
-                    <br />
-                    숙소에게 적합한 타입입니다.
-                </>
-            ),
-        },
+    const categoryCallouts: Record<string, { title: string; description: string }> = {
+        표준형: { title: '표준형', description: '깔끔하고 정돈된 구성으로 숙소의 규모나 분위기에 관계없이 두루 어울려요.' },
+        테마형: { title: '테마형', description: '숙소만의 뚜렷한 콘셉트를 색상과 사진 배치로 강조해요.' },
+        무드형: { title: '무드형', description: '짙은 색감과 차분한 화면 구성으로 공간의 깊이를 살려요.' },
+        컨셉형: { title: '컨셉형', description: '독특한 레이아웃과 움직임으로 강렬한 첫인상을 남겨요.' },
+        고급형: { title: '고급형 · 주문 제작', description: '숙소의 브랜드에 맞춰 화면 구성과 기능을 개별 설계한 사례예요.' },
     };
 
     const selectedCategoryName = selectedCategory ? categories.find((cat) => cat.id === selectedCategory)?.name : null;
@@ -374,220 +281,152 @@ export default function HomePageClient({
 
     // 탭 버튼 스타일
     const tabButtonClass = (active: boolean) =>
-        `rounded-full border-2 px-4 md:px-6 py-1.5 md:py-2 text-sm md:text-base font-semibold transition-all ${active ? 'bg-[#1C1C1E] text-white border-[#1C1C1E] shadow-md' : 'bg-white text-gray-700 border-gray-300 hover:border-black hover:text-black'}`;
+        isHome ? styles.filter : `rounded-full border-2 px-4 md:px-6 py-1.5 md:py-2 text-sm md:text-base font-semibold transition-all ${active ? 'bg-[#1C1C1E] text-white border-[#1C1C1E] shadow-md' : 'bg-white text-gray-700 border-gray-300 hover:border-black hover:text-black'}`;
 
     // 고급형은 탭과 동일하게 맨 뒤로
     const orderedCategories = [...categories.filter((cat) => cat.name !== '고급형'), ...categories.filter((cat) => cat.name === '고급형')];
 
     // "전체" 선택 시 타입별로 묶어서 노출
-    const portfolioGroups =
-        selectedCategory === null
-            ? [
-                  ...orderedCategories.map((cat) => ({
-                      key: String(cat.id),
-                      name: cat.name,
-                      items: portfolios.filter((p) => String(p.categoryId) === String(cat.id)),
-                  })),
-                  {
-                      key: 'etc',
-                      name: '기타',
-                      items: portfolios.filter((p) => !categories.some((cat) => String(cat.id) === String(p.categoryId))),
-                  },
-              ].filter((group) => group.items.length > 0)
-            : null;
+    const categoryOrder = new Map(orderedCategories.map((cat, index) => [String(cat.id), index]));
+    const getOrder = (item: Portfolio) => categoryOrder.get(String(item.categoryId)) ?? orderedCategories.length;
+    const visiblePortfolios = selectedCategory === null ? [...portfolios].sort((a, b) => getOrder(a) - getOrder(b)) : portfolios;
 
     const renderPortfolioCard = (portfolio: Portfolio) => (
-        <div
+        <button
             key={portfolio.id}
-            onClick={() => {
-                handlePreviewOpen(portfolio.domain!, portfolio.title, portfolio.id);
-            }}
-            className="border-black transition-all overflow-hidden group h-[400px] cursor-pointer"
+            type="button"
+            disabled={!portfolio.domain}
+            onClick={() => portfolio.domain && handlePreviewOpen(portfolio.domain, portfolio.title, portfolio.id)}
+            aria-label={`${portfolio.title} 미리보기`}
+            className={isHome ? styles.card : 'group block h-[400px] overflow-hidden text-left'}
         >
             {portfolio.thumbnail && (
-                <div className="portfolio-list w-full h-48 bg-gray-200 overflow-hidden">
-                    <img src={portfolio.thumbnail} alt={portfolio.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
-                </div>
+                <span className={isHome ? styles.thumbnail : 'portfolio-list block w-full h-48 bg-gray-200 overflow-hidden'}>
+                    <img src={portfolio.thumbnail} alt="" className="w-full h-full object-cover motion-safe:group-hover:scale-105 transition-transform duration-300" loading="lazy" />
+                </span>
             )}
-
-            <div className="p-2 pt-6">
-                <h3 className="text-2xl font-bold mb-3 group-hover:text-gray-700">{portfolio.title}</h3>
-                {portfolio.description && <p className="text-gray-600 mb-2 whitespace-pre-line">{renderDescriptionWithBold(portfolio.description)}</p>}
+            <span className={isHome ? styles.caption : 'block p-2 pt-6'}>
+                <strong className="block text-2xl font-bold mb-3 group-hover:text-gray-700">
+                    {portfolio.title}
+                    {isHome && portfolio.domain && (
+                        <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
+                            <path d="M5 19 19 5M6 5h13v13" />
+                        </svg>
+                    )}
+                </strong>
+                {portfolio.description && <span className="block text-gray-600 mb-2 whitespace-pre-line">{renderDescriptionWithBold(portfolio.description)}</span>}
                 {portfolio.mood && <span className="inline-block px-3 py-1 bg-gray-100 text-gray-700 text-sm rounded-full">#{portfolio.mood}</span>}
-            </div>
+            </span>
+        </button>
+    );
+
+    const accountLink = !currentUser
+        ? { href: '/login?redirect=%2Fmy-submissions', label: '로그인' }
+        : currentUser.role === 'USER'
+            ? { href: '/my-submissions', label: '작성 내역 불러오기' }
+            : { href: currentUser.role === 'SUPER_ADMIN' ? '/admin/super' : '/admin/dashboard', label: '관리자 페이지' };
+
+    const account = (
+        <div data-signed-in={currentUser ? true : undefined} className={isHome ? styles.account : 'flex flex-wrap items-center justify-center gap-3'}>
+            {currentUser && (
+                <span className="text-sm">
+                    {currentUser.role === 'USER' ? `상호명: ${currentUser.email}` : `${currentUser.name}님 (${currentUser.role === 'SUPER_ADMIN' ? '최고 관리자' : '관리자'})`}
+                </span>
+            )}
+            <Link
+                href={accountLink.href}
+                className={isHome ? styles.login : 'px-4 py-2 border border-gray-300 rounded-lg font-semibold hover:bg-black hover:text-white transition-all'}
+            >
+                {isHome && (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 21a8 7 0 0 1 16 0" />
+                    </svg>
+                )}
+                {accountLink.label}
+            </Link>
+            {currentUser && <button onClick={handleClearAuth} className="text-sm underline">로그아웃</button>}
         </div>
     );
 
     return (
-        <div className={`min-h-screen bg-white ${className ?? ''}`.trim()}>
-            {/* Header */}
-            <header className="bg-white border-gray-200">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-                    <div className="flex justify-between items-center gap-2 md:gap-1 flex-col md:flex-row">
-                        <a href="/" className="block">
-                            <h1 className="text-2xl font-bold text-black">
-                                <img src="/logo.png" alt="로고" className="h-8" />
-                            </h1>
-                        </a>
-                        <div className="flex items-center gap-2 md:gap-4">
-                            {/* 상호명 표시 (비관리자 인증시) */}
-                            {currentUser && currentUser?.role !== 'SUPER_ADMIN' && (
-                                <div className="flex items-center gap-2 mr-4">
-                                    <span className="font-semibold text-black text-sm">상호명: {currentUser?.email}</span>
-                                    <button onClick={handleClearAuth} className="text-xs text-gray-500 hover:text-gray-700 underline">
-                                        로그아웃
-                                    </button>
-                                </div>
-                            )}
+        <div className={isHome ? styles.home : `min-h-screen bg-white ${className ?? ''}`}>
+            {isHome ? (
+                <HomeHero>{account}</HomeHero>
+            ) : (
+                <header className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center gap-2 flex-col md:flex-row">
+                    <a href="/"><img src="/logo.png" alt="언제나 디자인 홈" className="h-8" /></a>
+                    {account}
+                </header>
+            )}
 
-                            {currentUser && currentUser?.role !== 'USER' ? (
-                                <>
-                                    <span className="text-gray-600">
-                                        {currentUser.name}님 ({currentUser.role === 'SUPER_ADMIN' ? '최고 관리자' : '관리자'})
-                                    </span>
-                                    <button onClick={() => router.push(currentUser.role === 'SUPER_ADMIN' ? '/admin/super' : '/admin/dashboard')} className="text-xs md:text-base px-2 md:px-4 py-2 bg-black text-white rounded-lg font-semibold hover:bg-gray-800 transition-all">
-                                        관리자 페이지
-                                    </button>
-                                    <button onClick={handleClearAuth} className="text-xs md:text-base px-2 md:px-4 py-2 bg-white text-black border-2 border-black rounded-lg font-semibold hover:bg-black hover:text-white transition-all">
-                                        로그아웃
-                                    </button>
-                                </>
-                            ) : currentUser ? (
-                                <button
-                                    onClick={() => {
-                                        const targetPath = `/my-submissions`;
-
-                                        // 비로그인시
-                                        if (!currentUser) {
-                                            router.push(`/login?redirect=${encodeURIComponent(targetPath)}`);
-                                            return;
-                                        }
-
-                                        // 로그인 상태면 바로 이동
-                                        router.push(targetPath);
-                                    }}
-                                    className="px-4 py-2 border border-gray-300 rounded-lg font-semibold hover:bg-black hover:text-white transition-all"
-                                >
-                                    작성 내역 불러오기
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={() => {
-                                        const targetPath = `/my-submissions`;
-
-                                        router.push(`/login?redirect=${encodeURIComponent(targetPath)}`);
-                                    }}
-                                    className="px-4 py-2 border border-gray-300 rounded-lg font-semibold hover:bg-black hover:text-white transition-all"
-                                >
-                                    로그인
-                                </button>
-                            )}
-                        </div>
+            <main id="portfolio" className={isHome ? styles.gallery : 'max-w-7xl mx-auto px-4 sm:px-6 py-12'}>
+                {collectionSlides && (
+                    <div className="mb-10 md:mb-18">
+                        <Swiper modules={[Navigation, Pagination, Autoplay]} navigation pagination={{ clickable: true }} autoplay={{ delay: 8000, disableOnInteraction: false }} loop={true} className="w-full rounded-md h-[200px] md:h-[400px] lg:h-[500px]">
+                            {collectionSlides.map((slide, idx) => (
+                                <SwiperSlide key={idx} className="relative">
+                                    <img src={slide.imageSrc} alt={slide.imageAlt} className="w-full h-full object-cover" />
+                                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-black/30">
+                                        <h3 className="text-white text-xl md:text-4xl lg:text-4xl line-height-1.5 font-bold mb-3 md:mb-4">{slide.title}</h3>
+                                        <p className="text-white text-sm md:text-lg">{slide.subtitle}</p>
+                                    </div>
+                                </SwiperSlide>
+                            ))}
+                        </Swiper>
                     </div>
-                </div>
-            </header>
+                )}
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
-                {/* Swiper Slide */}
-                <div className="mb-10 md:mb-18">
-                    <Swiper modules={[Navigation, Pagination, Autoplay]} navigation pagination={{ clickable: true }} autoplay={{ delay: 8000, disableOnInteraction: false }} loop={true} className="w-full rounded-md h-[200px] md:h-[400px] lg:h-[500px]">
-                        {slides.map((slide, idx) => (
-                            <SwiperSlide key={idx} className="relative">
-                                <img src={slide.imageSrc} alt={slide.imageAlt} className="w-full h-full object-cover" />
-                                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 bg-black/30">
-                                    <h3 className="text-white text-xl md:text-4xl lg:text-4xl line-height-1.5 font-bold mb-3 md:mb-4">{slide.title}</h3>
-                                    <p className="text-white text-sm md:text-lg">{slide.subtitle}</p>
-                                </div>
-                            </SwiperSlide>
-                        ))}
-                    </Swiper>
-                </div>
-
-                {/* Category Filter */}
-                {categories.length > 0 && (
-                    <div className="mb-8 mt-12">
-                        <div className="flex justify-start gap-2 md:gap-3 flex-wrap items-center">
+                <div className={isHome ? styles.toolbar : 'mb-8 mt-12'}>
+                    {isHome && (
+                        <h2 lang="en">Portfolio<sup aria-live="polite">{!loading && !loadError && `(${portfolios.length})`}</sup></h2>
+                    )}
+                    {categories.length > 0 && (
+                        <div className={isHome ? styles.filters : 'flex gap-2 flex-wrap'} role="group" aria-label="디자인 유형">
                             {!preset?.hideAllButton && (
-                                <button type="button" onClick={() => setSelectedCategory(null)} className={tabButtonClass(selectedCategory === null)}>
+                                <button type="button" aria-pressed={selectedCategory === null} onClick={() => setSelectedCategory(null)} className={tabButtonClass(selectedCategory === null)}>
                                     전체
                                 </button>
                             )}
-
-                            {/* 일반 카테고리 */}
-                            {categories
-                                .filter((category) => category.name !== '고급형')
-                                .map((category) => (
-                                    <button type="button" key={category.id} onClick={() => setSelectedCategory(category.id)} className={tabButtonClass(selectedCategory === category.id)}>
-                                        {category.name}
-                                    </button>
-                                ))}
-
-                            {/* 구분선 - 고급형 카테고리가 있을 때만 표시 */}
-                            {categories.some((cat) => cat.name === '고급형') && categories.some((cat) => cat.name !== '고급형') && <div className="h-5 w-[1px] bg-black mx-2 md:mx-4"></div>}
-
-                            {/* 고급형 카테고리 */}
-                            {categories
-                                .filter((category) => category.name === '고급형')
-                                .map((category) => (
-                                    <button type="button" key={category.id} onClick={() => setSelectedCategory(category.id)} className={tabButtonClass(selectedCategory === category.id)}>
-                                        {category.name}
-                                    </button>
-                                ))}
+                            {orderedCategories.map((category) => (
+                                <button type="button" key={category.id} aria-pressed={selectedCategory === category.id} onClick={() => setSelectedCategory(category.id)} className={tabButtonClass(selectedCategory === category.id)}>
+                                    {category.name}
+                                </button>
+                            ))}
                         </div>
-                    </div>
-                )}
+                    )}
+                </div>
 
-                {/* 카테고리 선택 시 콜아웃 */}
                 {selectedCategoryCallout && (
-                    <div className="mb-8 p-6 md:p-8 borderrounded-xl shadow-lg">
-                        <div className="">
-                            <div className="text-center">
-                                <h3 className="text-xl md:text-2xl font-bold mb-2">
-                                    <span className="bg-clip-text">{selectedCategoryCallout.title}</span>
-                                </h3>
-                                <p className="text-gray-700 text-base leading-relaxed mb-3">{selectedCategoryCallout.description}</p>
-                            </div>
-                        </div>
+                    <div className={styles.callout}>
+                        <h3>{selectedCategoryCallout.title}</h3>
+                        <p>{selectedCategoryCallout.description}</p>
                     </div>
                 )}
 
-                {/* 포트폴리오 목록 */}
-                {loading ? (
-                    <div className="text-center py-12">
-                        <div className="text-xl text-gray-600">불러오는 중입니다</div>
+                {loadError ? (
+                    <div role="alert" className="text-center min-h-[60vh] py-12 text-gray-600">
+                        디자인 목록을 불러오지 못했습니다.
+                        <button className="ml-3 underline" onClick={() => setRetry((value) => value + 1)}>다시 시도</button>
                     </div>
+                ) : loading ? (
+                    <div role="status" className="text-center min-h-[60vh] py-12 text-gray-600">불러오는 중입니다</div>
                 ) : portfolios.length === 0 ? (
-                    <div className="text-center py-12">
-                        <div className="text-xl text-gray-600">등록된 타입이 존재하지 않습니다.</div>
-                    </div>
-                ) : portfolioGroups ? (
-                    <div className="min-h-[65vh] space-y-16">
-                        {portfolioGroups.map((group) => (
-                            <section key={group.key}>
-                                <div className="flex items-end justify-between gap-4 mb-6 pb-3 border-b-2 border-black">
-                                    <div>
-                                        <h2 className="text-2xl md:text-3xl font-bold">{group.name}</h2>
-                                        {categoryCallouts[group.name] && <p className="mt-1 text-sm md:text-base text-gray-600">{categoryCallouts[group.name].description}</p>}
-                                    </div>
-                                    <span className="shrink-0 text-sm text-gray-500">{group.items.length}개</span>
-                                </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{group.items.map(renderPortfolioCard)}</div>
-                            </section>
-                        ))}
-                    </div>
+                    <div className="text-center min-h-[60vh] py-12 text-gray-600">등록된 타입이 존재하지 않습니다.</div>
                 ) : (
-                    <div className="grid min-h-[65vh] grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{portfolios.map(renderPortfolioCard)}</div>
+                    <div className={isHome ? styles.grid : 'grid min-h-[65vh] grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'}>
+                        {visiblePortfolios.map(renderPortfolioCard)}
+                    </div>
                 )}
 
-                {/* Admin Login Link at Bottom */}
                 {!currentUser && (
                     <div className="text-center mt-16 pt-8 border-t border-gray-200">
-                        <Link href="/admin/login" className="text-sm text-gray-400 hover:text-gray-600 transition-colors">
+                        <Link href="/admin/login" className="text-sm text-gray-500 hover:text-gray-700 transition-colors">
                             관리자 로그인
                         </Link>
                     </div>
                 )}
-            </div>
+            </main>
 
             {/* 미리보기 팝업 모달 */}
             {showPreview && (
@@ -596,10 +435,10 @@ export default function HomePageClient({
                         {/* 상단 바 */}
                         <div className="bg-gray-100 px-4 py-3 rounded-t-lg border-b flex items-center gap-4">
                             {/* 주소창 */}
-                            <div className="flex-1 px-3 py-2 text-sm text-gray-700 overflow-hidden text-ellipsis whitespace-nowrap">{previewTitle}</div>
+                            <div className="flex-1 min-w-0 md:px-3 py-2 text-sm text-gray-700 truncate">{previewTitle}</div>
 
                             {/* 모드 토글 */}
-                            <div className="flex-1 flex justify-center">
+                            <div className="hidden md:flex flex-1 justify-center">
                                 <div className="flex items-center gap-2">
                                     <button
                                         type="button"
@@ -620,7 +459,7 @@ export default function HomePageClient({
                                 </div>
                             </div>
 
-                            <div className="flex-1 flex justify-end items-center gap-3">
+                            <div className="shrink-0 md:flex-1 flex justify-end items-center gap-3">
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -704,7 +543,7 @@ export default function HomePageClient({
                                 <div
                                     className={`mt-4 mb-6 rounded-[12px] border border-gray-200 shadow-md overflow-hidden bg-white`}
                                     style={{
-                                        width: previewMode === 'mobile' ? '500px' : '100%',
+                                        width: '100%',
                                         maxWidth: previewMode === 'mobile' ? '500px' : '100%',
                                         height: 'calc(100% - 2rem)',
                                         transition: 'all 0.6s ease-in-out',
@@ -714,7 +553,7 @@ export default function HomePageClient({
                                     <iframe
                                         key={`${previewMode}-${previewUrl}`} // 모드 전환 시 레이아웃 재계산
                                         src={previewUrl}
-                                        className={previewMode === 'mobile' ? 'w-[500px] h-full border-0' : 'w-full h-full border-0'}
+                                        className="w-full h-full border-0"
                                         title={`${previewTitle} 미리보기`}
                                         sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
                                         onError={() => {
