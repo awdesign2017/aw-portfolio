@@ -132,9 +132,9 @@ export default function AdminDashboard() {
       {/* Header */}
       <header className="bg-white border-b-2 border-black">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap gap-3 justify-between items-center">
             <h1 className="text-2xl font-bold text-black">관리자 대시보드</h1>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-3">
               <span className="text-gray-600">
                 {currentUser?.email} (
                 {currentUser?.role === "SUPER_ADMIN" ? "최고 관리자" : "관리자"}
@@ -153,6 +153,7 @@ export default function AdminDashboard() {
               >
                 입점 신청 페이지
               </a>
+              <button onClick={() => router.push("/admin/seo")} className="px-4 py-2 bg-black text-white rounded-lg font-semibold">SEO & GEO 진단</button>
               <button
                 onClick={() => router.push("/admin/hosting")}
                 className="px-4 py-2 bg-white text-black border-2 border-black rounded-lg font-semibold hover:bg-black hover:text-white transition-all"
