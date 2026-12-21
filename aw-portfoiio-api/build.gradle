@@ -54,6 +54,11 @@ dependencies {
 
 }
 
+// Package the same optional bootstrap SQL used for manual recovery.
+tasks.named('processResources') {
+    from('../deploy/seo-audit.sql') { into 'seo' }
+}
+
 tasks.named('test') {
     useJUnitPlatform()
 }
