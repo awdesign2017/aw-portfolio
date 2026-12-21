@@ -327,6 +327,7 @@ export default function AdminHostingPage() {
                                         <Block title="사업자 · 숙소 정보">
                                             <Row label="사업자 등록">{REGISTERED_LABEL[detail.businessRegistered] ?? detail.businessRegistered}</Row>
                                             <Row label="업종">{detail.businessType}</Row>
+                                            {detail.website && <button className="text-sm font-semibold text-teal-700" onClick={() => router.push("/admin/seo#url=" + encodeURIComponent(detail.website || ""))}>홈페이지 검색 진단 →</button>}
                                             <Row label="웹사이트·SNS">{detail.website || '-'}</Row>
                                         </Block>
                                     </div>
