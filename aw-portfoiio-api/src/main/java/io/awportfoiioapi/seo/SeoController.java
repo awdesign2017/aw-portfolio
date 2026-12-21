@@ -19,7 +19,7 @@ public class SeoController {
         this.db = db;
     }
 
-    private boolean admin(Authentication auth) {
+    static boolean admin(Authentication auth) {
         return auth != null && auth.isAuthenticated() && auth.getAuthorities().stream()
             .anyMatch(a -> List.of("ROLE_ADMIN", "ROLE_SUPER_ADMIN").contains(a.getAuthority()));
     }

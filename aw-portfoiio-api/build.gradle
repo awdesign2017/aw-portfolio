@@ -56,7 +56,7 @@ dependencies {
 
 // Package the same optional bootstrap SQL used for manual recovery.
 tasks.named('processResources') {
-    from('../deploy/seo-audit.sql') { into 'seo' }
+    from('../deploy') { include 'seo-audit.sql', 'seo-client.sql'; into 'seo' }
 }
 
 tasks.named('test') {

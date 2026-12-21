@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS seo_client (
+ id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ company VARCHAR(150) NOT NULL,
+ region VARCHAR(80) NOT NULL,
+ production VARCHAR(20) NOT NULL,
+ website VARCHAR(800) NOT NULL,
+ site_key VARCHAR(700) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL UNIQUE,
+ sales VARCHAR(30) NOT NULL DEFAULT '미안내',
+ note VARCHAR(1000) NOT NULL DEFAULT '',
+ operating VARCHAR(24) NOT NULL DEFAULT '미확인',
+ detail VARCHAR(140) NOT NULL DEFAULT '',
+ job VARCHAR(12) NOT NULL DEFAULT 'idle',
+ queued_at BIGINT,
+ started_at BIGINT,
+ checked_at BIGINT,
+ total INT,
+ seo INT,
+ geo INT,
+ report TEXT,
+ previous_report TEXT,
+ INDEX seo_queue (job, queued_at)
+) CHARACTER SET utf8mb4;

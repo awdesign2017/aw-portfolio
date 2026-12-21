@@ -1,5 +1,7 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
+import { Clients } from "./Clients";
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import Link from "next/link";
 import { useRecoilValue } from "recoil";
 import { userState } from "@/store/user";
@@ -171,6 +173,8 @@ function Results({ d, prev }: { d: Report; prev?: Report }) {
 export default function Seo() {
   const user = useRecoilValue(userState);
   const admin = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
+  const [view, setView] = useState("업체 관리");
+  const [previous, setPrevious] = useState<Report>();
   const [url, setUrl] = useState(""),
     [items, setItems] = useState<Report[]>([]),
     [result, setResult] = useState<Report>(),
@@ -179,6 +183,7 @@ export default function Seo() {
     [historyError, setHistoryError] = useState(false),
     [query, setQuery] = useState("");
   useEffect(() => {
+    if (location.hash.startsWith("#url=")) setView("개별 진단");
     setUrl(new URLSearchParams(location.hash.slice(1)).get("url") || "");
     if (!admin) return;
     let live = true;
@@ -214,6 +219,7 @@ export default function Seo() {
         { url: url.trim() },
         { baseURL: "", timeout: 65000 },
       );
+      setPrevious(undefined);
       setResult(data.report);
       if (data.saved) setItems((old) => [data.report, ...old].slice(0, 50));
       else
@@ -235,57 +241,82 @@ export default function Seo() {
   return (
     <main className={s.wrap}>
       <div className={s.inner}>
-        <header className={s.flex}>
-          <b>
-            ALWAYS DESIGN <span> / </span> SEO & GEO
-          </b>
+        <header className={s.top}>
+          <Link href="/">
+            <img src="/logo.png" alt="언제나 디자인" />
+          </Link>
+          <nav>
+            {["업체 관리", "개별 진단", "진단 기록"].map((v) => (
+              <button
+                key={v}
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+              >
+                {v}
+              </button>
+            ))}
+          </nav>
           <Link
             href={
               user.role === "SUPER_ADMIN" ? "/admin/super" : "/admin/dashboard"
             }
           >
-            ← 관리자 홈
+            관리자 홈 ↗
           </Link>
         </header>
-        <section className={s.hero}>
-          <div className={s.kicker}>WEBSITE AUDIT</div>
-          <h1>숙소 홈페이지 검색 진단</h1>
-          <form onSubmit={run}>
-            <input
-              type="text"
-              inputMode="url"
-              required
-              maxLength={1000}
-              value={url}
-              disabled={busy}
-              aria-label="홈페이지 주소"
-              placeholder="www.example.com"
-              onChange={(e) => setUrl(e.target.value)}
-            />
-            <button disabled={busy}>
-              {busy ? "진단 중…" : "진단 시작　→"}
-            </button>
-          </form>
-          <p role="status">
-            {busy
-              ? "검색 설정과 숙소 정보를 확인하고 있습니다."
-              : message ||
-                "관리하는 숙소의 공식 홈페이지 주소를 확인하세요. SNS와 예약 링크는 제외하세요."}
-          </p>
-        </section>
-        {result && (
-          <Results
-            key={result.date}
-            d={result}
-            prev={items.find(
-              (x) => x.url === result.url && x.date < result.date,
-            )}
+        <div hidden={view !== "업체 관리"} className={s.manager}>
+          <Clients
+            open={(d, p) => {
+              setResult(d);
+              setPrevious(p);
+              setUrl(d.url);
+              setMessage("");
+              setView("개별 진단");
+              window.scrollTo(0, 0);
+            }}
           />
-        )}
-        <section className={s.panel}>
+        </div>
+        <div hidden={view !== "개별 진단"}>
+          <section className={s.hero}>
+            <h1>숙소 홈페이지 검색 진단</h1>
+            <form onSubmit={run}>
+              <input
+                type="text"
+                inputMode="url"
+                required
+                maxLength={1000}
+                value={url}
+                disabled={busy}
+                aria-label="홈페이지 주소"
+                placeholder="www.example.com"
+                onChange={(e) => setUrl(e.target.value)}
+              />
+              <button disabled={busy}>
+                {busy ? "진단 중…" : "진단 시작　→"}
+              </button>
+            </form>
+            <p role="status">
+              {busy
+                ? "검색 설정과 숙소 정보를 확인하고 있습니다."
+                : message ||
+                  "관리하는 숙소의 공식 홈페이지 주소를 확인하세요. SNS와 예약 링크는 제외하세요."}
+            </p>
+          </section>
+          {result && (
+            <Results
+              key={result.date}
+              d={result}
+              prev={
+                previous ??
+                items.find((x) => x.url === result.url && x.date < result.date)
+              }
+            />
+          )}
+        </div>
+        <section hidden={view !== "진단 기록"} className={s.panel}>
           <div className={s.flex}>
             <h2>
-              최근 진단 <small> {items.length} / 50</small>
+              개별 진단 기록 <small> {items.length} / 50</small>
             </h2>
             <input
               aria-label="진단 검색"
@@ -318,6 +349,8 @@ export default function Seo() {
               <button
                 disabled={busy}
                 onClick={() => {
+                  setPrevious(undefined);
+                  setView("개별 진단");
                   setResult(d);
                   setUrl(d.url);
                   setMessage("");

@@ -29,7 +29,7 @@ class SeoControllerTest {
 
     @Test void existingTableDoesNotRequireCreatePermission() {
         var db = mock(JdbcTemplate.class);
-        when(db.queryForObject(SeoAuditInitializer.EXISTS, Integer.class)).thenReturn(1);
+        when(db.queryForObject(anyString(), eq(Integer.class))).thenReturn(1);
         new SeoAuditInitializer(db).run(null);
         verify(db, never()).execute(anyString());
     }
