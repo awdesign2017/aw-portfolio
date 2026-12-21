@@ -4,7 +4,7 @@
 
 ## 운영 반영 순서
 
-1. 운영 전 테스트 DB에서 deploy/seo-audit.sql을 적용한다. 운영 반영 시에도 애플리케이션이 사용하는 MySQL 데이터베이스에 같은 스크립트를 먼저 적용한다. 기존 테이블 변경은 없다. 애플리케이션 계정에 seo_audit의 SELECT와 INSERT가 필요하다. ddl-auto가 none이므로 배포만으로 생성되지 않는다.
+1. Spring Boot가 시작될 때 기존 연결의 현재 DB에서 seo_audit 테이블을 확인하고 없을 때만 생성한다. 최초 생성에는 CREATE 권한, 이후에는 SELECT와 INSERT 권한이 필요하다. deploy/seo-audit.sql은 빌드 시 JAR에 포함되므로 수동 실행이 필요 없다. 생성 실패 시 서버 로그의 SEO history 경고를 확인한다. DB 관리자가 기존 DB에 해당 SQL을 적용하거나 권한을 조정한 뒤 백엔드를 재시작한다. 이력 기능 오류는 진단과 파일 다운로드를 막지 않는다.
 2. 백엔드와 프론트엔드 모두 배포한다. 기존 nginx 규칙에서 /api/admin-seo/*는 Spring Boot, /admin/seo 및 /admin/seo/run은 Next.js가 처리한다. Next.js에서 Spring으로 가는 기본 주소는 http://127.0.0.1:8080 이다. 분리된 환경에서만 서버 전용 SEO_SPRING_ORIGIN을 신뢰하는 Spring 주소로 설정한다. 요청에 관리자 인증 헤더가 전달되므로 외부 입력을 사용하지 않는다.
 3. 기존 로그인으로 관리자·최고 관리자 메뉴와 일반 사용자 거부를 확인한다. POST /admin/seo/run은 Spring의 권한 확인 후에만 수집한다. 진단 후 최근 기록과 인쇄 화면을 확인한다. 저장이 실패하면 화면의 경고와 JSON 내보내기를 확인한다.
 4. 배포를 되돌릴 경우 앱 버전을 먼저 복원한다. 기록 테이블은 그대로 보존한다.

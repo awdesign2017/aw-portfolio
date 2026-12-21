@@ -1,6 +1,7 @@
 package io.awportfoiioapi.seo;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -21,6 +22,11 @@ public class SeoController {
     private boolean admin(Authentication auth) {
         return auth != null && auth.isAuthenticated() && auth.getAuthorities().stream()
             .anyMatch(a -> List.of("ROLE_ADMIN", "ROLE_SUPER_ADMIN").contains(a.getAuthority()));
+    }
+
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<Void> historyUnavailable() {
+        return ResponseEntity.status(503).build();
     }
 
     @GetMapping("/access")
