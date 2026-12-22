@@ -85,8 +85,11 @@ public class ClientQueue {
         var report=result.path("report");
         long time=System.currentTimeMillis();
         if(report.path("rows").size()==20 && report.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=60000){
-            db.update("UPDATE seo_client SET previous_report=report,report=?,total=?,seo=?,geo=?,operating='접속 성공',detail='',job='idle',checked_at=? WHERE id=? AND job='running' AND started_at=?",
-                report.toString(),result.path("total").asInt(),result.path("seo").asInt(),result.path("geo").asInt(),time,id,start);
+            var connection=report.path("connection");
+            String status=connection.path("status").asText("접속 성공");
+            String detail=connection.path("detail").asText("");
+            db.update("UPDATE seo_client SET previous_report=report,report=?,total=?,seo=?,geo=?,operating=?,detail=?,job='idle',checked_at=? WHERE id=? AND job='running' AND started_at=?",
+                report.toString(),result.path("total").asInt(),result.path("seo").asInt(),result.path("geo").asInt(),status,detail,time,id,start);
         } else {
             String reason=result.path("reason").asText("보고서 확인 필요");
             db.update("UPDATE seo_client SET operating='확인 필요',detail=?,job='idle',checked_at=? WHERE id=? AND job='running' AND started_at=?",

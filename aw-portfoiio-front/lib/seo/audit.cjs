@@ -2,6 +2,7 @@ const cheerio = require("cheerio"),
   robots = require("robots-parser"),
   ip = require("ipaddr.js"),
   { SaxesParser } = require("saxes");
+const { resolveSite } = require("./connection.cjs");
 const agent = "AlwaysDesignAudit";
 function normalize(s) {
   if (
@@ -111,11 +112,8 @@ function sitemap(xml) {
   }
 }
 async function audit(input, read = get) {
-  let u = normalize(input.trim()),
+  let original = normalize(input.trim()),
     signal = AbortSignal.timeout(45000),
-    rules,
-    raw,
-    main,
     rows = [],
     pages = [],
     notes = [];
@@ -123,34 +121,65 @@ async function audit(input, read = get) {
       signal.throwIfAborted();
       return read(x, signal);
     },
-    optional = (x) => fetch(x).catch(() => null);
-  for (let n = 0; n < 6; n++) {
-    let r = new URL("/robots.txt", u);
-    for (let j = 0; j < 4; j++) {
-      raw = await fetch(r);
-      if (!raw.h.location || raw.status < 300 || raw.status >= 400) break;
-      r = normalize(new URL(raw.h.location, r).href);
-    }
-    if (![200, 404, 410].includes(raw.status))
-      throw Error("robots.txt 확인 불가 · HTTP " + raw.status);
-    rules = robots(
-      u.origin + "/robots.txt",
-      raw.status === 200 && !/^\s*</.test(raw.text) ? raw.text : "",
+    optional = async (x) => {
+      try {
+        return await fetch(x);
+      } catch {
+        return null;
+      }
+    };
+  const { u, main, raw, rules, connection } = await resolveSite(
+    original,
+    async (start, allowed, seen) => {
+      let u = start,
+        main,
+        raw,
+        rules;
+      const visited = new Set();
+      for (let n = 0; n < 6; n++) {
+        seen.add(u.href);
+        visited.add(u.href);
+        let r = new URL("/robots.txt", u);
+        for (let j = 0; j < 4; j++) {
+          raw = await fetch(r);
+          if (!raw.h.location || raw.status < 300 || raw.status >= 400) break;
+          r = normalize(new URL(raw.h.location, r).href);
+          if (!allowed.has(r.hostname)) throw Error("리디렉션 제한");
+        }
+        if (![200, 404, 410].includes(raw.status))
+          throw Error("robots.txt 확인 불가 · HTTP " + raw.status);
+        rules = robots(
+          u.origin + "/robots.txt",
+          raw.status === 200 && !/^\s*</.test(raw.text) ? raw.text : "",
+        );
+        if (!rules.isAllowed(u.href, agent))
+          throw Error("robots.txt에서 진단 로봇의 접근을 제한했습니다.");
+        main = await fetch(u);
+        if (main.status >= 300 && main.status < 400 && main.h.location) {
+          u = normalize(new URL(main.h.location, u).href);
+          if (!allowed.has(u.hostname)) throw Error("리디렉션 제한");
+          continue;
+        }
+        break;
+      }
+      if (
+        main.status !== 200 ||
+        !/<(?:html|body|head|title|div|meta)\b/i.test(main.text)
+      )
+        throw Error("HTML 본문을 읽지 못했습니다 · HTTP " + main.status);
+      return { u, main, raw, rules, visited };
+    },
+    signal,
+  );
+  if (connection.suggestion)
+    notes.push(
+      "등록 주소 " + original.href + " → 접속 후보 " + connection.suggestion,
     );
-    if (!rules.isAllowed(u.href, agent))
-      throw Error("robots.txt에서 진단 로봇의 접근을 제한했습니다.");
-    main = await fetch(u);
-    if (main.status >= 300 && main.status < 400 && main.h.location) {
-      u = normalize(new URL(main.h.location, u).href);
-      continue;
-    }
-    break;
-  }
-  if (
-    main.status !== 200 ||
-    !/<(?:html|body|head|title|div|meta)\b/i.test(main.text)
-  )
-    throw Error("HTML 본문을 읽지 못했습니다 · HTTP " + main.status);
+  if (connection.status === "HTTP 접속")
+    notes.push(
+      "HTTP로 연결됐습니다. HTTPS 인증서와 리디렉션 설정을 확인하세요.",
+    );
+  for (const a of connection.attempts) notes.push(a.url + " · " + a.reason);
   let add = (g, n, v, e, f) => rows.push({ g, n, v, e, f }),
     seo = (...a) => add("SEO", ...a);
   let $ = cheerio.load(main.text),
@@ -390,6 +419,7 @@ async function audit(input, read = get) {
     notes.push("본문이 짧습니다. 동적 화면·이미지·프레임을 직접 확인하세요.");
   return {
     url: u.href,
+    connection,
     title: title.slice(0, 160),
     desc: desc.slice(0, 500),
     rows: rows.map((r) => ({ ...r, e: r.e.slice(0, 360) })),

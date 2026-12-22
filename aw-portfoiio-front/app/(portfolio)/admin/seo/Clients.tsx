@@ -6,6 +6,16 @@ import { Importer } from "./Importer";
 import s from "./audit.module.css";
 
 const path = "/api/admin-seo/clients";
+function statusOf(r: Client) {
+  return r.job !== "idle" ? "진단 진행" : r.operating;
+}
+function failureOf(r: Client) {
+  if (r.operating !== "확인 필요") return "";
+  if (r.detail === "도메인 조회 실패") return "도메인 오류";
+  if (r.detail === "인증서 확인 필요") return "SSL 오류";
+  if (r.detail.startsWith("robots.txt")) return "robots.txt 확인";
+  return r.detail.split(" · ")[0] || "기타";
+}
 function Status({ row }: { row: Client }) {
   const t =
     row.job === "waiting"
@@ -59,6 +69,8 @@ export function Clients({
     [query, setQuery] = useState(""),
     [state, setState] = useState(""),
     [stage, setStage] = useState(""),
+    [failure, setFailure] = useState(""),
+    [candidate, setCandidate] = useState(""),
     [tier, setTier] = useState(""),
     [sort, setSort] = useState<Metric>(),
     [asc, setAsc] = useState(true),
@@ -95,6 +107,14 @@ export function Clients({
     const t = setInterval(fetchAll, jobs.length ? 5000 : 45000);
     return () => clearInterval(t);
   }, [jobs.length, fetchAll]);
+  const reasons = Array.from(
+    new Set(
+      rows
+        .filter((r) => r.job === "idle")
+        .map(failureOf)
+        .filter(Boolean),
+    ),
+  );
   const filtered = rows.filter(
     (r) =>
       (!query ||
@@ -103,9 +123,9 @@ export function Clients({
           .toLowerCase()
           .includes(query.trim().toLowerCase())) &&
       (!stage || stage === r.sales) &&
+      (!failure || failureOf(r) === failure) &&
       (!tier || band(r.total) === tier) &&
-      (!state ||
-        (state === "진단 진행" ? r.job !== "idle" : r.operating === state)),
+      (!state || statusOf(r) === state),
   );
   if (sort)
     filtered.sort((a, b) =>
@@ -127,6 +147,58 @@ export function Clients({
     .map((x) => x.id);
   const waiting = active.filter((x) => x.job === "waiting").map((x) => x.id);
   const selected = rows.find((x) => x.id === detail);
+  const current = selected?.checked;
+  const currentState = selected && statusOf(selected);
+  const registered = selected?.url;
+  useEffect(() => {
+    setCandidate("");
+    if (!detail || !["주소 확인", "HTTP 접속"].includes(currentState || ""))
+      return;
+    let live = true;
+    api
+      .get<string[]>(path + "/" + detail + "/reports")
+      .then(({ data }) => {
+        const c = parseHistory(data)[0]?.connection;
+        if (live && c?.suggestion && c.original === registered)
+          setCandidate(c.suggestion);
+      })
+      .catch(() => {
+        if (live) setNotice("접속 후보를 불러오지 못했습니다.");
+      });
+    return () => {
+      live = false;
+    };
+  }, [detail, current, currentState, registered]);
+  async function applyAddress() {
+    if (
+      !selected ||
+      saving ||
+      !candidate ||
+      !confirm(
+        "이 주소가 같은 업체의 공식 홈페이지인지 확인하셨나요?\n" +
+          selected.url +
+          " → " +
+          candidate +
+          (candidate.startsWith("http:")
+            ? "\nHTTP는 암호화되지 않습니다."
+            : ""),
+      )
+    )
+      return;
+    setSaving(true);
+    try {
+      await api.post(path + "/" + selected.id + "/address", {
+        address: candidate,
+      });
+      setCandidate("");
+      setNotice("홈페이지 주소를 반영했습니다.");
+      await fetchAll();
+    } catch {
+      setNotice("최신 진단 결과와 주소를 다시 확인하세요.");
+    } finally {
+      setSaving(false);
+    }
+  }
   const reset = () => {
     setPage(0);
     setSelection([]);
@@ -227,6 +299,7 @@ export function Clients({
           reset();
           setQuery("");
           setStage("");
+          setFailure("");
           setState("");
           setTier("");
           setNotice(msg);
@@ -264,6 +337,8 @@ export function Clients({
           "미확인",
           "진단 진행",
           "접속 성공",
+          "주소 확인",
+          "HTTP 접속",
           "운영 중",
           "확인 필요",
           "운영 중단",
@@ -273,6 +348,7 @@ export function Clients({
             aria-pressed={state === n}
             onClick={() => {
               reset();
+              setFailure("");
               setState(n);
             }}
           >
@@ -281,7 +357,7 @@ export function Clients({
               {n === "진단 진행"
                 ? jobs.length
                 : n
-                  ? rows.filter((r) => r.operating === n).length
+                  ? rows.filter((r) => statusOf(r) === n).length
                   : rows.length}
             </b>
           </button>
@@ -305,6 +381,19 @@ export function Clients({
             setQuery(e.target.value);
           }}
         />
+        {state === "확인 필요" && (
+          <Filter
+            name="실패 사유"
+            values={Array.from(
+              new Set([...reasons, ...(failure ? [failure] : [])]),
+            )}
+            value={failure}
+            onChange={(v) => {
+              reset();
+              setFailure(v);
+            }}
+          />
+        )}
         <Filter
           name="종합 점수"
           values={bands}
@@ -327,6 +416,7 @@ export function Clients({
           onClick={() => {
             reset();
             setQuery("");
+            setFailure("");
             setState("");
             setStage("");
             setTier("");
@@ -438,6 +528,7 @@ export function Clients({
                   <button
                     className={s.name}
                     onClick={() => {
+                      setCandidate("");
                       setDetail(r.id);
                       setNote(r.note);
                       setNotice("");
@@ -446,12 +537,23 @@ export function Clients({
                     {r.name}
                   </button>
                   <small>
-                    {r.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                    <a
+                      className={s.visit}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      href={r.url}
+                      title={r.url}
+                    >
+                      {r.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}↗
+                    </a>
                   </small>
                 </td>
                 <td>{r.region || "—"}</td>
                 <td>
                   <Status row={r} />
+                  {r.job === "idle" && r.detail && r.detail !== "직접 확인" && (
+                    <small className={s.cause}>{r.detail}</small>
+                  )}
                 </td>
                 {metrics.map(([k]) => (
                   <td key={k}>
@@ -536,6 +638,26 @@ export function Clients({
             <a href={selected.url} target="_blank" rel="noreferrer">
               {selected.url} ↗
             </a>
+            {candidate && (
+              <div className={s.recommendation}>
+                <b>접속이 확인된 주소</b>
+                <a href={candidate} target="_blank" rel="noopener noreferrer">
+                  {candidate} ↗
+                </a>
+                <p>
+                  같은 업체의 홈페이지인지 확인한 후 반영하세요.{" "}
+                  {candidate.startsWith("http:") &&
+                    "HTTP는 암호화되지 않습니다. SSL 설정 확인을 권장합니다."}
+                </p>
+                <button
+                  disabled={saving}
+                  className={s.primary}
+                  onClick={applyAddress}
+                >
+                  등록 주소 변경
+                </button>
+              </div>
+            )}
             <h3>운영 상태</h3>
             <Status row={selected} /> {selected.detail}
             <p>

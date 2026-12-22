@@ -1,3 +1,4 @@
+import { reason } from "@/lib/seo/connection.cjs";
 import { NextResponse } from "next/server";
 import { schema } from "@/lib/seo/report";
 import { audit } from "@/lib/seo/audit.cjs";
@@ -50,15 +51,7 @@ export async function POST(req: Request) {
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "";
-    return error(
-      422,
-      /^(robots\.txt|HTML 본문|공개 홈페이지|주소 형식|연결 시간|페이지 크기)/.test(
-        msg,
-      )
-        ? msg
-        : "공개 페이지를 읽을 수 없습니다. 주소와 접속 허용 여부를 확인하세요.",
-    );
+    return error(422, reason(e));
   } finally {
     active--;
   }

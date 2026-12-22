@@ -15,6 +15,34 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ClientManagementTest {
+    @Test void applyOnlyLastVerifiedAddress() throws Exception {
+        var db = new JdbcTemplate(new DriverManagerDataSource("jdbc:h2:mem:origins;MODE=MySQL;DB_CLOSE_DELAY=-1","sa",""));
+        new SeoAuditInitializer(db).run(null);
+        var api = new ClientController(db);
+        var admin = new TestingAuthenticationToken("test","","ROLE_ADMIN");
+        var user = new TestingAuthenticationToken("test","","ROLE_USER");
+        var mapper = new ObjectMapper();
+        var worker = new ClientQueue(db,mapper,"http://127.0.0.1:3001");
+        String old = "https://example.org/";
+        String next = "http://www.example.org/";
+        api.register(admin,List.of(new ClientController.Entry("숙소","경주","2023",old)));
+        db.update("UPDATE seo_client SET job='running',started_at=5,note='보존',sales='상담 중'");
+        var result=mapper.createObjectNode().put("total",80);
+        var report=result.putObject("report");
+        report.putObject("connection").put("status","HTTP 접속").put("original",old).put("suggestion",next).put("detail","SSL 오류");
+        var rows=report.putArray("rows");
+        for(int i=0;i<20;i++)rows.addObject();
+        worker.finish(1,5,result);
+        assertEquals(old,db.queryForObject("SELECT website FROM seo_client",String.class));
+        var body=Map.of("address",next);
+        assertEquals(403,api.accept(user,1,body).getStatusCode().value());
+        assertEquals(409,api.accept(admin,1,Map.of("address","https://other.org/")).getStatusCode().value());
+        assertEquals(409,api.accept(admin,1,Map.of("address","http://example.org/")).getStatusCode().value());
+        assertEquals(204,api.accept(admin,1,body).getStatusCode().value());
+        assertEquals(409,api.accept(admin,1,body).getStatusCode().value());
+        assertEquals(1,db.queryForObject("SELECT count(*) FROM seo_client WHERE website=? AND operating='HTTP 접속' AND note='보존' AND sales='상담 중' AND total=80",Integer.class,next));
+    }
+
     @Test void managerWorkflow() throws Exception {
         var db = new JdbcTemplate(new DriverManagerDataSource("jdbc:h2:mem:customers;MODE=MySQL;DB_CLOSE_DELAY=-1","sa",""));
         var init = new SeoAuditInitializer(db);

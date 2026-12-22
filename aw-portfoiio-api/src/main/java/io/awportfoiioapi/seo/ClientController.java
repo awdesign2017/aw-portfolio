@@ -77,6 +77,28 @@ public class ClientController {
         return ResponseEntity.ok(Map.of("inserted",inserted,"invalid",invalid,"duplicates",rows.size()-invalid-inserted));
     }
 
+    // Only apply the last tested origin. Keep the original path, site key and all sales history.
+    @PostMapping("/{id}/address")
+    public ResponseEntity<?> accept(Authentication auth, @PathVariable long id, @RequestBody Map<String,String> request) {
+        if (!SeoController.admin(auth)) return ResponseEntity.status(403).build();
+        String address=request.get("address");
+        String key=new Entry("site","","",address).key();
+        if (key==null) return ResponseEntity.badRequest().build();
+        var reports=db.queryForList("SELECT report FROM seo_client WHERE id=? AND site_key=? AND job='idle' AND operating IN ('주소 확인','HTTP 접속')",String.class,id,key);
+        if(reports.isEmpty()||reports.get(0)==null) return ResponseEntity.status(409).build();
+        String previous=reports.get(0);
+        try {
+            var info=new com.fasterxml.jackson.databind.ObjectMapper().readTree(previous).path("connection");
+            if(!address.equals(info.path("suggestion").asText())) return ResponseEntity.status(409).build();
+            String status=info.path("status").asText().equals("HTTP 접속")?"HTTP 접속":"접속 성공";
+            int count=db.update("UPDATE seo_client SET website=?,operating=?,detail=? WHERE id=? AND site_key=? AND job='idle' AND website=? AND report=? AND operating IN ('주소 확인','HTTP 접속')",
+                address,status,status.equals("HTTP 접속")?"HTTP 연결 · HTTPS 인증서 확인":"",id,key,info.path("original").asText(),previous);
+            return ResponseEntity.status(count==1?204:409).build();
+        } catch(com.fasterxml.jackson.core.JsonProcessingException e) {
+            return ResponseEntity.status(409).build();
+        }
+    }
+
     @PostMapping("/change")
     public ResponseEntity<?> change(Authentication auth, @RequestBody Change c){
         if (!SeoController.admin(auth)) return ResponseEntity.status(403).build();

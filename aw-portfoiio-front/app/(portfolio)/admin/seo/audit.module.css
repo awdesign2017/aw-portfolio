@@ -641,3 +641,40 @@
     padding: 4px 8px;
   }
 }
+
+.wrap .visit:hover {
+  text-decoration: underline;
+  color: #111;
+}
+.wrap .cause {
+  max-width: 220px;
+  white-space: normal;
+  font-size: 13px;
+  margin-top: 3px;
+  color: #765020;
+}
+.status[data-state="주소 확인"]:before {
+  background: #2563ab;
+}
+.status[data-state="HTTP 접속"]:before {
+  background: #be640f;
+}
+.recommendation {
+  margin: 20px 0;
+  padding: 16px;
+  background: #f4f6f7;
+  border-left: 3px solid #222;
+}
+.recommendation a {
+  display: block;
+  margin-top: 6px;
+}
+@media screen and (max-width: 960px) {
+  .wrap .cause {
+    max-width: 110px;
+    font-size: 12px;
+  }
+  .directory td:nth-child(4) {
+    white-space: normal;
+  }
+}

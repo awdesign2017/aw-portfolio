@@ -1,3 +1,4 @@
+import { reason } from "@/lib/seo/connection.cjs";
 import { NextResponse } from "next/server";
 import { audit } from "@/lib/seo/audit.cjs";
 import { schema, score } from "@/lib/seo/report";
@@ -29,17 +30,6 @@ export async function POST(req: Request) {
       geo: score(report, "GEO"),
     });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : "";
-    const reason =
-      /^(robots\.txt|HTML 본문|공개 홈페이지|주소 형식|연결 시간|페이지 크기)/.test(
-        msg,
-      )
-        ? msg
-        : /ENOTFOUND|EAI_AGAIN/.test(msg)
-          ? "도메인 조회 실패"
-          : /CERT|certificate/i.test(msg)
-            ? "인증서 확인 필요"
-            : "연결 또는 분석 실패";
-    return NextResponse.json({ reason });
+    return NextResponse.json({ reason: reason(error) });
   }
 }

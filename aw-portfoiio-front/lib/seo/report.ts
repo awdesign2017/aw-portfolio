@@ -6,6 +6,15 @@ const link = z
   .regex(/^https?:\/\//);
 export const schema = z.object({
   url: link,
+  connection: z
+    .object({
+      status: z.enum(["주소 확인", "HTTP 접속", "접속 성공"]),
+      original: link,
+      suggestion: link.optional(),
+      detail: z.string(),
+      attempts: z.array(z.object({ url: link, reason: z.string() })),
+    })
+    .optional(),
   title: z.string(),
   desc: z.string(),
   date: z.string().datetime(),
