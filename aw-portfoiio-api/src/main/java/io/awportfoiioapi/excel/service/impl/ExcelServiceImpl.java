@@ -299,15 +299,27 @@ public class ExcelServiceImpl implements ExcelService {
                                         (List<String>) obj.get("inputs");
     
                                 if (inputs != null) {
-                                    result = idxList.stream()
-                                            .map(inputs::get)
-                                            .collect(Collectors.joining(", "));
+                                    // 이용안내: "[1] 제목 · 문장" 형태로 줄바꿈 (문장 안의 쉼표와 구분)
+                                    // labels 는 고객이 저장할 때 함께 담기는 항목 제목 (예전 응답에는 없음)
+                                    List<?> labels = obj.get("labels") instanceof List<?> labelList ? labelList : List.of();
+                                    List<String> guideLines = new ArrayList<>();
+                                    for (int guideIdx : idxList.stream().distinct().sorted().toList()) {
+                                        if (guideIdx < 0 || guideIdx >= inputs.size()) continue;
+                                        String sentence = text(inputs.get(guideIdx));
+                                        String label = guideIdx < labels.size() ? text(labels.get(guideIdx)) : "";
+                                        if (label.isEmpty()) {
+                                            guideLines.add(sentence);
+                                        } else {
+                                            guideLines.add(label + " · " + (sentence.isEmpty() ? "(미입력)" : sentence));
+                                        }
+                                    }
+                                    result = numberedLines(guideLines);
                                 }
                             }
                         }
                     }
     
-                    dataRow.createCell(colIdx).setCellValue(result);
+                    setWrapCell(dataRow, colIdx, result, wrapStyle);
                     colIdx++;
                     continue;
                 }

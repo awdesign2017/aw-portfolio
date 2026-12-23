@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SubmissionService } from '@/services/submission.service';
 import { useRequest } from '@/hooks/useRequest';
+import { addCustomUsageItem, changeUsageText, checkAllUsageItems, isCustomItem, normalizeUsageGuide, removeCustomUsageItem, toggleUsageItem, type UsageGuideOptions } from './usageGuide';
 
 interface FieldOption {
     label: string;
@@ -29,14 +30,8 @@ interface AgreementOptions {
     agreementItems: string[];
 }
 
-interface CheckboxInputOptions {
-    inputs: string[]; // 기본 문구들
-}
-
-interface CheckboxInputValue {
-    checked: number[];
-    inputs: string[];
-}
+//이용안내 옵션: inputs = 기본 문장, labels = 항목 제목
+type CheckboxInputOptions = UsageGuideOptions;
 
 type AnyOptions = CheckboxOptions | RepeatableOptions | AgreementOptions | CheckboxInputOptions | null;
 
@@ -586,14 +581,9 @@ export default function DynamicFormField({ question, value, onChange, error, dis
             return <p className="text-sm text-red-500">입력형 체크박스 옵션 설정 오류</p>;
         }
 
-        const defaults = parsedOptions.inputs;
-
-        const currentValue: CheckboxInputValue = {
-            checked: Array.isArray(value?.checked) ? value.checked : [],
-            inputs: Array.isArray(value?.inputs) ? value.inputs : [...defaults],
-        };
-
-        const isChecked = (idx: number) => currentValue.checked.includes(idx);
+        //저장된 응답을 현재 질문 설정(기본 항목 수·제목)에 맞춰 정리
+        const guide = normalizeUsageGuide(value, parsedOptions);
+        const allChecked = guide.inputs.length > 0 && guide.checked.length === guide.inputs.length;
 
         return (
             <div className="space-y-4">
@@ -619,48 +609,79 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                         )}
                     </div>
                     {question.description && <p className="text-sm text-gray-600 mt-1">{question.description}</p>}
-                    <p className="text-xs text-gray-500 mt-2">원하는 항목을 선택하고 정보를 입력해주세요</p>
+                    <p className="text-xs text-gray-500 mt-2">우리 숙소에 해당하는 안내를 &apos;해당&apos;으로 켜고, 필요하면 문장을 수정해 주세요.</p>
                 </div>
 
-                {defaults.map((defaultValue, idx) => {
-                    const checked = isChecked(idx);
+                {!disabled && !allChecked && guide.inputs.length > 1 && (
+                    <div className="flex justify-end">
+                        <button type="button" onClick={() => onChange(checkAllUsageItems(guide))} className="text-xs font-semibold text-gray-600 underline underline-offset-2 hover:text-black">
+                            모두 해당으로
+                        </button>
+                    </div>
+                )}
 
-                    return (
-                        <div key={idx} className={`flex items-center gap-3 p-3 border-2 rounded-lg ${checked ? 'border-black' : 'border-gray-300'}`}>
-                            <input
-                                type="checkbox"
-                                checked={checked}
-                                disabled={disabled}
-                                onChange={(e) => {
-                                    const newChecked = e.target.checked ? [...currentValue.checked, idx] : currentValue.checked.filter((i) => i !== idx);
+                {/* 안내 항목 (해당 / 해당 없음) */}
+                <ul className={`border-2 rounded-lg divide-y divide-gray-200 overflow-hidden ${error ? 'border-red-500' : 'border-gray-300'}`}>
+                    {guide.inputs.map((text, idx) => {
+                        const on = guide.checked.includes(idx);
+                        const custom = isCustomItem(guide, idx);
+                        const label = guide.labels[idx] || (custom ? '직접 추가한 안내' : '');
 
-                                    onChange({
-                                        ...currentValue,
-                                        checked: newChecked,
-                                    });
-                                }}
-                                className="w-5 h-5"
-                            />
+                        return (
+                            <li key={idx} className={`flex items-start gap-3 p-3 md:p-4 ${on ? 'bg-white' : 'bg-gray-50'}`}>
+                                <div className="flex-1 min-w-0 space-y-1.5">
+                                    {label && <p className={`text-sm font-semibold ${on ? 'text-black' : 'text-gray-500'}`}>{label}</p>}
+                                    {on ? (
+                                        <textarea
+                                            value={text}
+                                            disabled={disabled}
+                                            onChange={(e) => onChange(changeUsageText(guide, idx, e.target.value))}
+                                            className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg resize-y text-sm focus:outline-none focus:ring-2 focus:ring-black"
+                                            placeholder={custom ? '예: 객실 내 흡연은 금지되며, 지정된 흡연 구역을 이용해 주세요.' : '안내 문장을 입력해 주세요.'}
+                                            rows={2}
+                                        />
+                                    ) : (
+                                        <p className="text-sm text-gray-400 line-clamp-2">{text || '(문장 없음)'}</p>
+                                    )}
+                                </div>
 
-                            <textarea
-                                value={currentValue.inputs[idx] ?? defaultValue}
-                                disabled={disabled || !checked}
-                                onChange={(e) => {
-                                    const newInputs = [...currentValue.inputs];
-                                    newInputs[idx] = e.target.value;
+                                <div className="flex items-center gap-3 shrink-0 pt-0.5">
+                                    {custom && !disabled && (
+                                        <button type="button" onClick={() => onChange(removeCustomUsageItem(guide, idx))} className="text-xs text-red-500 hover:text-red-700">
+                                            삭제
+                                        </button>
+                                    )}
+                                    <button type="button" role="switch" aria-checked={on} aria-label={`${label || text} ${on ? '해당' : '해당 없음'}`} disabled={disabled} onClick={() => onChange(toggleUsageItem(guide, idx))} className="inline-flex items-center gap-2 disabled:cursor-default">
+                                        <span className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${on ? 'bg-black' : 'bg-gray-300'}`}>
+                                            <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
+                                        </span>
+                                        <span className={`hidden sm:inline w-14 text-left text-xs font-semibold ${on ? 'text-black' : 'text-gray-400'}`}>{on ? '해당' : '해당 없음'}</span>
+                                    </button>
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
 
-                                    onChange({
-                                        ...currentValue,
-                                        inputs: newInputs,
-                                    });
-                                }}
-                                className={`flex-1 px-4 py-2 border-2 rounded-lg resize-none ${checked ? 'border-gray-300 focus:ring-2 focus:ring-black' : 'border-gray-200 bg-gray-100'}`}
-                                placeholder={`항목 ${idx + 1}을 입력해주세요.`}
-                                rows={2}
-                            />
-                        </div>
-                    );
-                })}
+                {!disabled && (
+                    <button type="button" onClick={() => onChange(addCustomUsageItem(guide))} className="px-4 py-2 bg-gray-100 border-2 border-black rounded-lg text-sm font-semibold hover:bg-black hover:text-white transition-all">
+                        + 우리 숙소 안내 직접 추가
+                    </button>
+                )}
+
+                {/* 해당으로 선택한 안내만 모아 보기 */}
+                {guide.checked.length > 0 && (
+                    <details className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+                        <summary className="cursor-pointer text-sm font-semibold text-gray-700">홈페이지에 안내될 내용 미리보기 · {guide.checked.length}개</summary>
+                        <ul className="mt-3 list-disc pl-5 space-y-1 text-sm text-gray-700">
+                            {guide.checked.map((i) => (
+                                <li key={i} className="whitespace-pre-line">
+                                    {guide.inputs[i]?.trim() || <span className="text-red-500">(내용을 입력해 주세요)</span>}
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
+                )}
 
                 {error && <p className="text-sm text-red-500">{error}</p>}
             </div>

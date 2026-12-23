@@ -130,8 +130,8 @@ export function issueFor(q: Question, answers: Answers): string | undefined {
         }
         case 'checkbox_input': {
             const selection = value as { checked?: number[]; inputs?: string[] };
-            if (!selection?.checked?.length) return '항목을 선택해 주세요.';
-            if (selection.checked.some((i) => blank(selection.inputs?.[i]))) return '선택한 항목의 내용을 입력해 주세요.';
+            if (!selection?.checked?.length) return '우리 숙소에 해당하는 안내를 하나 이상 선택해 주세요.';
+            if (selection.checked.some((i) => blank(selection.inputs?.[i]))) return "'해당'으로 선택한 안내의 내용을 입력해 주세요.";
             break;
         }
         case 'multi_text':

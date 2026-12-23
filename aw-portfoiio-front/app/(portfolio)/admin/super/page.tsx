@@ -1899,80 +1899,81 @@ export default function SuperAdminPage() {
                                 </div>
                             )}
 
-                            {questionForm.questionType === 'checkbox_input' && (
-                                <div className="space-y-4 p-4 bg-gray-50 rounded-lg">
-                                    <h4 className="font-semibold text-black">체크박스 입력 설정</h4>
+                            {questionForm.questionType === 'checkbox_input' &&
+                                (() => {
+                                    //이용안내 항목 설정: 항목마다 제목(선택) + 기본 문장
+                                    let parsed: { inputs?: string[]; labels?: string[] } = {};
+                                    try {
+                                        parsed = JSON.parse(questionForm.options || '{}') || {};
+                                    } catch {
+                                        parsed = {};
+                                    }
+                                    const inputs: string[] = parsed.inputs?.length ? parsed.inputs : [''];
+                                    const labels = inputs.map((_, i) => parsed.labels?.[i] ?? '');
+                                    const saveItems = (nextInputs: string[], nextLabels: string[]) =>
+                                        setQuestionForm({ ...questionForm, options: JSON.stringify({ multiple: true, inputs: nextInputs, labels: nextLabels }) });
 
-                                    <div>
-                                        <label className="block text-sm font-semibold mb-2">체크박스 개수</label>
-                                        <input
-                                            type="number"
-                                            min={1}
-                                            value={(() => {
-                                                try {
-                                                    const parsed = JSON.parse(questionForm.options || '{}');
-                                                    return parsed.inputs?.length || 1;
-                                                } catch {
-                                                    return 1;
-                                                }
-                                            })()}
-                                            onChange={(e) => {
-                                                const count = Number(e.target.value) || 1;
-                                                const inputs = Array.from({ length: count }, (_, i) => {
-                                                    try {
-                                                        const parsed = JSON.parse(questionForm.options || '{}');
-                                                        return parsed.inputs?.[i] || '';
-                                                    } catch {
-                                                        return '';
-                                                    }
-                                                });
+                                    return (
+                                        <div className="space-y-4 p-4 bg-gray-50 rounded-lg">
+                                            <div>
+                                                <h4 className="font-semibold text-black">이용안내 항목</h4>
+                                                <p className="text-xs text-gray-500 mt-1">
+                                                    고객은 항목마다 &apos;해당 / 해당 없음&apos;을 고르고 문장을 고칠 수 있으며, 목록에 없는 안내는 직접 추가할 수 있습니다. 제목은 고객 화면과 엑셀에 함께 표시됩니다.
+                                                </p>
+                                            </div>
 
-                                                setQuestionForm({
-                                                    ...questionForm,
-                                                    options: JSON.stringify({
-                                                        multiple: true,
-                                                        inputs,
-                                                    }),
-                                                });
-                                            }}
-                                            className="w-full border px-3 py-2 rounded"
-                                        />
-                                    </div>
+                                            <div className="space-y-2">
+                                                {inputs.map((text, idx) => (
+                                                    <div key={idx} className="flex flex-col sm:flex-row sm:items-center gap-2 p-2 bg-white rounded-lg border border-gray-200">
+                                                        <span className="hidden sm:inline text-xs font-semibold text-gray-400 w-5 text-center">{idx + 1}</span>
+                                                        <div className="sm:w-40 shrink-0">
+                                                            <input
+                                                                type="text"
+                                                                value={labels[idx]}
+                                                                onChange={(e) => {
+                                                                    const next = [...labels];
+                                                                    next[idx] = e.target.value;
+                                                                    saveItems(inputs, next);
+                                                                }}
+                                                                placeholder="제목 (예: 입실/퇴실)"
+                                                            />
+                                                        </div>
+                                                        <div className="flex-1 min-w-0">
+                                                            <input
+                                                                type="text"
+                                                                value={text}
+                                                                onChange={(e) => {
+                                                                    const next = [...inputs];
+                                                                    next[idx] = e.target.value;
+                                                                    saveItems(next, labels);
+                                                                }}
+                                                                placeholder="기본 문장 (예: 입실은 오후 3시, 퇴실은 오전 11시입니다.)"
+                                                            />
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            disabled={inputs.length <= 1}
+                                                            onClick={() =>
+                                                                saveItems(
+                                                                    inputs.filter((_, i) => i !== idx),
+                                                                    labels.filter((_, i) => i !== idx),
+                                                                )
+                                                            }
+                                                            className="self-end sm:self-auto px-2 text-sm font-semibold text-red-500 hover:text-red-700 disabled:opacity-30 disabled:cursor-not-allowed"
+                                                        >
+                                                            삭제
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
 
-                                    <div className="space-y-2">
-                                        <label className="block text-sm font-semibold">체크박스 인풋</label>
-
-                                        {(() => {
-                                            try {
-                                                const parsed = JSON.parse(questionForm.options || '{}');
-                                                return (parsed.inputs || []).map((val: string, idx: number) => (
-                                                    <input
-                                                        key={idx}
-                                                        type="text"
-                                                        value={val}
-                                                        onChange={(e) => {
-                                                            const newInputs = [...parsed.inputs];
-                                                            newInputs[idx] = e.target.value;
-
-                                                            setQuestionForm({
-                                                                ...questionForm,
-                                                                options: JSON.stringify({
-                                                                    ...parsed,
-                                                                    inputs: newInputs,
-                                                                }),
-                                                            });
-                                                        }}
-                                                        placeholder={`${idx + 1}번 항목 이용안내 입력`}
-                                                        className="w-full border px-3 py-2 rounded"
-                                                    />
-                                                ));
-                                            } catch {
-                                                return null;
-                                            }
-                                        })()}
-                                    </div>
-                                </div>
-                            )}
+                                            <button type="button" onClick={() => saveItems([...inputs, ''], [...labels, ''])} className="px-4 py-2 border-2 border-black rounded-lg text-sm font-semibold hover:bg-black hover:text-white transition-all">
+                                                + 항목 추가
+                                            </button>
+                                            <p className="text-xs text-gray-500">이미 제출된 질문지가 있다면 중간 항목을 지우기보다 문장을 고치거나 맨 아래에 추가해 주세요. 항목 순서가 바뀌면 기존 제출 자료의 제목이 어긋나 보일 수 있습니다.</p>
+                                        </div>
+                                    );
+                                })()}
 
                             <div>
                                 <label className="block text-sm font-semibold text-black mb-2">썸네일 이미지 (선택사항)</label>
