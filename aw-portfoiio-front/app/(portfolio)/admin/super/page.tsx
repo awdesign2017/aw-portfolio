@@ -1853,14 +1853,36 @@ export default function SuperAdminPage() {
                                     </div>
 
                                     <div className="space-y-3">
-                                        <label className="block text-sm font-semibold text-black">체크박스 옵션</label>
+                                        <div>
+                                            <label className="block text-sm font-semibold text-black">체크박스 옵션</label>
+                                            <p className="text-xs text-gray-500 mt-1">왼쪽 번호를 바꾸면 선택지가 그 순서로 이동합니다.</p>
+                                        </div>
                                         {(() => {
                                             try {
                                                 const parsed = JSON.parse(questionForm.options || '{}');
                                                 return (parsed.checkboxes || []).map((checkbox: any, index: number) => (
                                                     <div key={index} className="bg-white rounded-lg border border-gray-200">
-                                                        <div className="flex gap-3 items-center p-3">
-                                                            <span className="text-sm font-medium w-8 text-gray-600">{index + 1}.</span>
+                                                        <div className="flex flex-wrap gap-3 items-center p-3">
+                                                            <select
+                                                                value={index}
+                                                                aria-label={`${checkbox.label || `선택지 ${index + 1}`} 순서`}
+                                                                onChange={(e) => {
+                                                                    const parsed = JSON.parse(questionForm.options || '{}');
+                                                                    const [moved] = parsed.checkboxes.splice(index, 1);
+                                                                    parsed.checkboxes.splice(Number(e.target.value), 0, moved);
+                                                                    setQuestionForm({
+                                                                        ...questionForm,
+                                                                        options: JSON.stringify(parsed),
+                                                                    });
+                                                                }}
+                                                                className="shrink-0 px-2 py-2 border border-gray-300 rounded-md bg-white text-sm font-medium text-gray-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-black"
+                                                            >
+                                                                {parsed.checkboxes.map((_: unknown, i: number) => (
+                                                                    <option key={i} value={i}>
+                                                                        {i + 1}
+                                                                    </option>
+                                                                ))}
+                                                            </select>
 
                                                             <input
                                                                 type="text"
@@ -1874,7 +1896,7 @@ export default function SuperAdminPage() {
                                                                     });
                                                                 }}
                                                                 placeholder="선택지 제목"
-                                                                className="flex-1 px-3 py-2 border border-gray-300 rounded-md
+                                                                className="flex-1 min-w-[10rem] px-3 py-2 border border-gray-300 rounded-md
                  focus:outline-none focus:ring-2 focus:ring-black"
                                                             />
 
