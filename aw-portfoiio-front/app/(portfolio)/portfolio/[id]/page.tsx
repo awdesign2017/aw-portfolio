@@ -64,7 +64,7 @@ function LoadForm({ id, userId, detail, preview, back }: Route) {
     useEffect(() => {
         let cancelled = false;
         setFailed(false);
-        Promise.all([PortfolioService.getOne(id), QuestionService.getPortfolios(id), initialId ? SubmissionService.get(initialId) : null])
+        Promise.all([PortfolioService.getOne(id), QuestionService.getPortfolios(id, initialId), initialId ? SubmissionService.get(initialId) : null])
             .then(([portfolio, list, submission]) => {
                 if (cancelled) return;
                 const data = submission?.data;

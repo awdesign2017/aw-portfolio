@@ -9,14 +9,16 @@ import java.util.List;
 public interface QuestionQueryRepository {
     
     
-    Boolean existsOrders(Long portfolioId, Integer step, Integer order);
+    Boolean existsOrders(Long questionSetId, Integer step, Integer order);
     
-    Question findByPortfolioStep(Long portfolioId, Integer step);
+    Question findBySetStep(Long questionSetId, Integer step);
     
-    List<QuestionGetResponse>findByQuestions(Long portfolioId);
+    List<QuestionGetResponse>findByQuestions(Long questionSetId);
     
-    List<ExcelColumnResponse> findByColumn(Long portfolioId);
+    List<ExcelColumnResponse> findByColumn(Long questionSetId);
     
-    List<Question> findByPortfolioId(Long portfolioId);
+    List<Question> findByQuestionSetId(Long questionSetId);
+    
+    void detachPortfolio(Long portfolioId);
     
 }

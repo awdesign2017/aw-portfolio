@@ -71,3 +71,10 @@ test('첨부 변경분만 전송하고 서버에서 발급한 파일은 다시 �
     assert.equal(JSON.parse(String(next.body.get('response')))[20], null);
     assert.equal(next.body.has('optionFiles[0].files'), false);
 });
+
+test('처음 저장할 때만 보고 있는 질문지를 함께 보낸다', () => {
+    const q = question('text', { questionSetId: 7 });
+    const answers = restoreAnswers({ 20: 'A' });
+    assert.equal(buildPayload('62', null, [q], answers, answers).body.get('questionSetId'), '7');
+    assert.equal(buildPayload('62', '1', [q], answers, answers).body.has('questionSetId'), false);
+});

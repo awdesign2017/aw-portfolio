@@ -49,8 +49,8 @@ public class PortfolioController {
     }
     
     @GetMapping("/portfolios/{id}")
-    public List<PortfoliosGetDetailResponse> getPortfoliosDetail(@PathVariable Long id) {
-        return portfolioService.getPortfolioDetailOptions(id);
+    public List<PortfoliosGetDetailResponse> getPortfoliosDetail(@PathVariable Long id, @RequestParam(required = false) Long submissionId) {
+        return portfolioService.getPortfolioDetailOptions(id, submissionId);
     }
     
     @GetMapping("/portfolios/{id}/one")

@@ -1,6 +1,7 @@
 package io.awportfoiioapi.portfolio.repository.impl;
 
 import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import io.awportfoiioapi.portfolio.dto.response.*;
@@ -51,6 +52,7 @@ public class PortfolioRepositoryImpl implements PortfolioQueryRepository {
                         new QPortfolioResponse(
                                 portfolio.id,
                                 portfolio.category.id,
+                                portfolio.questionSet.id,
                                 portfolio.title,
                                 portfolio.description,
                                 portfolio.domain,
@@ -81,6 +83,7 @@ public class PortfolioRepositoryImpl implements PortfolioQueryRepository {
                         new QPortfolioResponse(
                                 portfolio.id,
                                 portfolio.category.id,
+                                portfolio.questionSet.id,
                                 portfolio.title,
                                 portfolio.description,
                                 portfolio.domain,
@@ -102,6 +105,7 @@ public class PortfolioRepositoryImpl implements PortfolioQueryRepository {
                         new QPortfolioResponse(
                                 portfolio.id,
                                 portfolio.category.id,
+                                portfolio.questionSet.id,
                                 portfolio.title,
                                 portfolio.description,
                                 portfolio.domain,
@@ -118,12 +122,13 @@ public class PortfolioRepositoryImpl implements PortfolioQueryRepository {
     }
     
     @Override
-    public List<PortfoliosGetDetailResponse> getPortfolioDetailOptions(Long id) {
+    public List<PortfoliosGetDetailResponse> getPortfolioDetailOptions(Long id, Long questionSetId) {
         return queryFactory
                 .select(
                         new QPortfoliosGetDetailResponse(
                                 options.id,
-                                portfolio.id,
+                                Expressions.constant(id),
+                                question.questionSet.id,
                                 options.description,
                                 options.optionsIsActive,
                                 options.maxLength,
@@ -139,8 +144,7 @@ public class PortfolioRepositoryImpl implements PortfolioQueryRepository {
                 )
                 .from(options)
                 .join(options.question, question)
-                .join(question.portfolio, portfolio)
-                .where(portfolio.id.eq(id))
+                .where(question.questionSet.id.eq(questionSetId))
                 .orderBy(question.step.asc(), options.orders.asc())
                 .fetch();
     }
@@ -155,7 +159,7 @@ public class PortfolioRepositoryImpl implements PortfolioQueryRepository {
                         ))
                 .from(portfolio)
                 .leftJoin(question)
-                .on(question.portfolio.id.eq(portfolio.id))
+                .on(question.questionSet.id.eq(portfolio.questionSet.id))
                 .leftJoin(options)
                 .on(options.question.id.eq(question.id))
                 .groupBy(portfolio.id)

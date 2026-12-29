@@ -3,6 +3,7 @@ package io.awportfoiioapi.portfolio.entity;
 import io.awportfoiioapi.category.entity.Category;
 import io.awportfoiioapi.mapperd.DateSuperClass;
 import io.awportfoiioapi.portfolio.dto.request.PortfolioPutRequest;
+import io.awportfoiioapi.questionset.entity.QuestionSet;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -26,6 +27,11 @@ public class Portfolio extends DateSuperClass {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "CATEGORY_ID")
     private Category category;
+    
+    // 사용하는 질문지 ID
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "QUESTION_SET_ID")
+    private QuestionSet questionSet;
     
     // 포트폴리오 제목
     @Column(name = "PORTFOLIO_TITLE")
@@ -66,6 +72,10 @@ public class Portfolio extends DateSuperClass {
     
     public void updateCategory(Category category) {
         this.category = category;
+    }
+    
+    public void updateQuestionSet(QuestionSet questionSet) {
+        this.questionSet = questionSet;
     }
     
     public void updateThumbnail(String url) {

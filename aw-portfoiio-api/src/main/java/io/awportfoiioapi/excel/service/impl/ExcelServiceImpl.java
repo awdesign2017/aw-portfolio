@@ -9,12 +9,10 @@ import io.awportfoiioapi.category.repository.CategoryRepository;
 import io.awportfoiioapi.excel.dto.request.ExcelRequest;
 import io.awportfoiioapi.excel.dto.response.ExcelColumnResponse;
 import io.awportfoiioapi.excel.service.ExcelService;
-import io.awportfoiioapi.options.entity.Options;
-import io.awportfoiioapi.options.respotiroy.OptionsRepository;
 import io.awportfoiioapi.portfolio.entity.Portfolio;
 import io.awportfoiioapi.portfolio.repository.PortfolioRepository;
-import io.awportfoiioapi.question.entity.Question;
 import io.awportfoiioapi.question.respotiroy.QuestionRepository;
+import io.awportfoiioapi.questionset.entity.QuestionSet;
 import io.awportfoiioapi.submission.entity.Submission;
 import io.awportfoiioapi.submission.repository.SubmissionRepository;
 import lombok.RequiredArgsConstructor;
@@ -43,7 +41,6 @@ public class ExcelServiceImpl implements ExcelService {
     private final QuestionRepository questionRepository;
     private final SubmissionRepository submissionRepository;
     private final PortfolioRepository portfolioRepository;
-    private final OptionsRepository optionsRepository;
     private final CategoryRepository categoryRepository;
     private final ObjectMapper mapper;
     
@@ -57,11 +54,12 @@ public class ExcelServiceImpl implements ExcelService {
         // 0. 포트폴리오 조회 (제목용)
         Portfolio portfolio = portfolioRepository.findById(portfolioId).orElseThrow(() -> new RuntimeException("존재하지 않는 포트폴리오입니다."));
     
-        // 1. 컬럼 메타 조회
-        List<ExcelColumnResponse> columns = questionRepository.findByColumn(portfolioId);
-    
-        // 2. 제출 데이터 조회
+        // 1. 제출 데이터 조회
         Submission submission = submissionRepository.findById(submissionId).orElseThrow(() -> new RuntimeException("존재하지 않는 제출내역입니다."));
+    
+        // 2. 컬럼 메타 조회 (작성 당시의 질문지 기준)
+        QuestionSet questionSet = submission.getQuestionSet() != null ? submission.getQuestionSet() : portfolio.getQuestionSet();
+        List<ExcelColumnResponse> columns = questionSet == null ? List.of() : questionRepository.findByColumn(questionSet.getId());
     
         try (Workbook workbook = new XSSFWorkbook()) {
     
@@ -447,6 +445,7 @@ public class ExcelServiceImpl implements ExcelService {
         // 3. 포트폴리오 복사
         Portfolio copied = Portfolio.builder()
                 .category(category)
+                .questionSet(original.getQuestionSet()) // 질문은 복사하지 않고 같은 질문지를 쓴다
                 .title(original.getTitle() + " 복사본")
                 .description(original.getDescription())
                 .domain(original.getDomain())
@@ -456,41 +455,6 @@ public class ExcelServiceImpl implements ExcelService {
                 .build();
         
         portfolioRepository.save(copied);
-        
-        // 4. 질문 목록 조회
-        List<Question> questions = questionRepository.findByPortfolioId((original.getId()));
-        
-        for (Question q : questions) {
-            
-            // 4-1 질문 복사
-            Question copiedQuestion = Question.builder()
-                    .portfolio(copied)
-                    .step(q.getStep())
-                    .build();
-            
-            questionRepository.save(copiedQuestion);
-            
-            // 5. 옵션 복사
-            List<Options> optionList = optionsRepository.findByQuestionId(q.getId());
-            
-            for (Options op : optionList) {
-                
-                Options copiedOption = Options.builder()
-                        .question(copiedQuestion)
-                        .orders(op.getOrders())
-                        .title(op.getTitle())
-                        .description(op.getDescription())
-                        .type(op.getType())
-                        .minLength(op.getMinLength())
-                        .maxLength(op.getMaxLength())
-                        .minLengthIsActive(op.getMinLengthIsActive())
-                        .optionsIsActive(op.getOptionsIsActive())
-                        .option(op.getOption())
-                        .build();
-                
-                optionsRepository.save(copiedOption);
-            }
-        }
         
         return new ApiResponse(200, true, "포트폴리오가 복사되었습니다.");
     }

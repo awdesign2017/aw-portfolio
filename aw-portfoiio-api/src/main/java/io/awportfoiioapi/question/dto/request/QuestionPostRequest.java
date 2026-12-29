@@ -11,7 +11,7 @@ import org.springframework.web.multipart.MultipartFile;
 @NoArgsConstructor
 @Data
 public class QuestionPostRequest {
-    @NotNull(message = "포트폴리오 아이디는 필수입니다.")
+    // questionSetId 가 없으면 이 포트폴리오가 쓰는 질문지에 추가
     private Long portfolioId;
     @NotNull(message = "질문 단계는 필수입니다.")
     private Integer step;
@@ -28,5 +28,6 @@ public class QuestionPostRequest {
     private Boolean requireMinLength;
     private Boolean isRequired;
     private String options;
+    private Long questionSetId;
     
 }

@@ -25,13 +25,13 @@ public class QuestionRepositoryImpl implements QuestionQueryRepository {
     
     
     @Override
-    public Boolean existsOrders(Long portfolioId, Integer step, Integer order) {
+    public Boolean existsOrders(Long questionSetId, Integer step, Integer order) {
         return queryFactory
                 .selectOne()
                 .from(options)
                 .join(options.question, question)
                 .where(
-                        question.portfolio.id.eq(portfolioId),
+                        question.questionSet.id.eq(questionSetId),
                         question.step.eq(step),
                         options.orders.eq(order)
                 )
@@ -39,21 +39,21 @@ public class QuestionRepositoryImpl implements QuestionQueryRepository {
     }
     
     @Override
-    public Question findByPortfolioStep(Long portfolioId, Integer step) {
+    public Question findBySetStep(Long questionSetId, Integer step) {
         return queryFactory
                 .selectFrom(question)
-                .where(question.portfolio.id.eq(portfolioId), question.step.eq(step))
+                .where(question.questionSet.id.eq(questionSetId), question.step.eq(step))
                 .fetchFirst();
     }
     
     @Override
-    public List<QuestionGetResponse> findByQuestions(Long portfolioId) {
+    public List<QuestionGetResponse> findByQuestions(Long questionSetId) {
         
         Map<Long, QuestionGetResponse> result =
                 queryFactory
                         .from(options)
                         .join(options.question, question)
-                        .where(question.portfolio.id.eq(portfolioId))
+                        .where(question.questionSet.id.eq(questionSetId))
                         .transform(
                                 GroupBy.groupBy(options.id).as(
                                         new QQuestionGetResponse(
@@ -78,7 +78,7 @@ public class QuestionRepositoryImpl implements QuestionQueryRepository {
     }
     
     @Override
-    public List<ExcelColumnResponse> findByColumn(Long portfolioId) {
+    public List<ExcelColumnResponse> findByColumn(Long questionSetId) {
         return queryFactory
                 .select(
                         new QExcelColumnResponse(
@@ -91,17 +91,26 @@ public class QuestionRepositoryImpl implements QuestionQueryRepository {
                 )
                 .from(options)
                 .join(options.question, question)
-                .where(question.portfolio.id.eq(portfolioId) , options.type.ne(OptionsType.FILE))
+                .where(question.questionSet.id.eq(questionSetId) , options.type.ne(OptionsType.FILE))
                 .orderBy(question.step.asc(),options.orders.asc())
                 .fetch();
 
     }
     
     @Override
-    public List<Question> findByPortfolioId(Long portfolioId) {
+    public List<Question> findByQuestionSetId(Long questionSetId) {
         return queryFactory
                 .selectFrom(question)
-                .where(question.portfolio.id.eq(portfolioId))
+                .where(question.questionSet.id.eq(questionSetId))
                 .fetch();
+    }
+    
+    @Override
+    public void detachPortfolio(Long portfolioId) {
+        queryFactory
+                .update(question)
+                .setNull(question.portfolio)
+                .where(question.portfolio.id.eq(portfolioId))
+                .execute();
     }
 }

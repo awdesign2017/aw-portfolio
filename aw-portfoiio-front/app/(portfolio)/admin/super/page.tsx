@@ -15,6 +15,9 @@ import { Portfolio, PortfolioContent, PortfolioForm } from '@/tpyes/portfolio';
 import { Category, CategoryContent, CategorySelect } from '@/tpyes/category';
 import { QuestionService } from '@/services/question.service';
 import { QuestionForm } from '@/tpyes/question';
+import { QuestionSetService } from '@/services/questionSet.service';
+import { QuestionSet } from '@/tpyes/questionSet';
+import QuestionSetPanel from './QuestionSetPanel';
 import { SubmissionService } from '@/services/submission.service';
 import { Submission } from '@/tpyes/submission';
 import { UserService } from '@/services/user.service';
@@ -25,7 +28,6 @@ import { AuthService } from '@/services/auth.service';
 
 interface Question {
     id: string;
-    portfolioId: string;
     step: number;
     title: string;
     description?: string;
@@ -87,8 +89,6 @@ export default function SuperAdminPage() {
     const [selectCategory, setSelectCategory] = useState<CategorySelect[]>();
     //포트폴리오 카테고리 탭 ('all' 또는 카테고리 ID)
     const [portfolioCategoryTab, setPortfolioCategoryTab] = useState<string>('all');
-    //전체 포토폴리오
-    const [allPortfolios, setAllPortfolios] = useState<PortfolioContent[]>();
 
     //제출 목록
     const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -116,7 +116,10 @@ export default function SuperAdminPage() {
         addr: '주소',
     };
 
-    const [selectedPortfolio, setSelectedPortfolio] = useState<string>('');
+    //질문지
+    const [questionSets, setQuestionSets] = useState<QuestionSet[]>([]);
+    const [selectedSetId, setSelectedSetId] = useState<string>('');
+    const selectedSet = questionSets.find((set) => String(set.id) === selectedSetId);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState<TabType>('portfolios');
 
@@ -140,6 +143,7 @@ export default function SuperAdminPage() {
         isActive: true,
         order: 0,
         categoryId: '',
+        questionSetId: '',
         mood: '',
         domain: '',
         thumbnailFile: null,
@@ -149,7 +153,6 @@ export default function SuperAdminPage() {
     const [showQuestionForm, setShowQuestionForm] = useState(false);
     const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
     const [questionForm, setQuestionForm] = useState<QuestionForm>({
-        portfolioId: '',
         step: 1,
         title: '',
         description: '',
@@ -325,25 +328,35 @@ export default function SuperAdminPage() {
         </div>
     );
 
-    //전체 포트폴리오
-    const fetchAllPortfolios = async () => {
+    //질문지 목록 (selectId: 새로 선택할 질문지, 없으면 지금 선택 유지)
+    const fetchQuestionSets = async (selectId?: string) => {
         await request(
-            () => PortfolioService.getAll(),
+            () => QuestionSetService.getAll(),
             (res) => {
-                setAllPortfolios(res.data);
+                const list: QuestionSet[] = res.data;
+                setQuestionSets(list);
+                setSelectedSetId((prev) => {
+                    const next = selectId ?? prev;
+                    return list.some((set) => String(set.id) === next) ? next : String(list[0]?.id ?? '');
+                });
             },
             { ignoreErrorRedirect: true },
         );
     };
 
-    const fetchQuestionsByPortfolio = async (portfolioId: string) => {
+    const fetchQuestions = async (setId: string) => {
         await request(
-            () => QuestionService.get(portfolioId),
+            () => QuestionSetService.questions(setId),
             (res) => {
                 setQuestions(res.data);
             },
             { ignoreErrorRedirect: true },
         );
+    };
+
+    const refreshQuestions = () => {
+        fetchQuestions(selectedSetId);
+        fetchQuestionSets();
     };
 
     const fetchSubmissions = async () => {
@@ -506,6 +519,9 @@ export default function SuperAdminPage() {
             if (portfolioForm.categoryId) {
                 formData.append('categoryId', portfolioForm.categoryId);
             }
+            if (portfolioForm.questionSetId) {
+                formData.append('questionSetId', portfolioForm.questionSetId);
+            }
             if (portfolioForm.mood) {
                 formData.append('mood', portfolioForm.mood);
             }
@@ -545,12 +561,13 @@ export default function SuperAdminPage() {
                         isActive: true,
                         order: 0,
                         categoryId: '',
+                        questionSetId: '',
                         mood: '',
                         domain: '',
                         thumbnailFile: null,
                     });
                     fetchPortfolios();
-                    fetchAllPortfolios();
+                    fetchQuestionSets();
                 },
                 { ignoreErrorRedirect: true },
             );
@@ -569,7 +586,7 @@ export default function SuperAdminPage() {
                 (res) => {
                     alert('포트폴리오가 복제되었습니다.');
                     fetchPortfolios();
-                    fetchAllPortfolios();
+                    fetchQuestionSets();
                 },
                 { ignoreErrorRedirect: true },
             );
@@ -588,7 +605,7 @@ export default function SuperAdminPage() {
                 (res) => {
                     alert('포트폴리오가 삭제되었습니다.');
                     fetchPortfolios();
-                    fetchAllPortfolios();
+                    fetchQuestionSets();
                 },
                 { ignoreErrorRedirect: true },
             );
@@ -607,6 +624,7 @@ export default function SuperAdminPage() {
             isActive: portfolio.isActive,
             order: portfolio.order,
             categoryId: portfolio.categoryId || '',
+            questionSetId: String(portfolio.questionSetId ?? ''),
             mood: portfolio.mood || '',
             domain: portfolio.domain || '',
             thumbnailFile: null,
@@ -623,7 +641,7 @@ export default function SuperAdminPage() {
 
             const formData = new FormData();
 
-            formData.append('portfolioId', selectedPortfolio);
+            formData.append('questionSetId', selectedSetId);
             formData.append('step', String(questionForm.step));
             formData.append('order', String(questionForm.order));
             formData.append('title', questionForm.title);
@@ -664,7 +682,6 @@ export default function SuperAdminPage() {
                     setShowQuestionForm(false);
                     setEditingQuestion(null);
                     setQuestionForm({
-                        portfolioId: selectedPortfolio,
                         step: 1,
                         title: '',
                         description: '',
@@ -678,7 +695,7 @@ export default function SuperAdminPage() {
                         options: '',
                         thumbnailFile: null,
                     });
-                    fetchQuestionsByPortfolio(selectedPortfolio);
+                    refreshQuestions();
                 },
                 { ignoreErrorRedirect: true },
             );
@@ -688,14 +705,18 @@ export default function SuperAdminPage() {
     };
 
     //질문 삭제
-    const handleDeleteQuestion = async (questionId: string) => {
-        if (!confirm('정말 이 질문을 삭제하시겠습니까?')) return;
+    const handleDeleteQuestion = async (question: Question) => {
+        const impact = [
+            selectedSet?.portfolios.length ? `포트폴리오 ${selectedSet.portfolios.length}개에서 함께 사라집니다.` : '',
+            selectedSet?.submissionCount ? `이 질문지로 작성된 자료 ${selectedSet.submissionCount}건에서도 이 질문의 답변이 보이지 않게 됩니다.` : '',
+        ].filter(Boolean);
+        if (!confirm(`'${question.title}' 질문을 삭제하시겠습니까?${impact.length ? `\n\n${impact.join('\n')}` : ''}`)) return;
 
         await request(
-            () => QuestionService.delete(questionId),
+            () => QuestionService.delete(question.id),
             (res) => {
                 alert('질문이 삭제되었습니다.');
-                fetchQuestionsByPortfolio(selectedPortfolio);
+                refreshQuestions();
             },
             { ignoreErrorRedirect: true },
         );
@@ -704,7 +725,6 @@ export default function SuperAdminPage() {
     const handleEditQuestion = (question: Question) => {
         setEditingQuestion(question);
         setQuestionForm({
-            portfolioId: question.portfolioId,
             step: question.step,
             title: question.title,
             description: question.description || '',
@@ -756,7 +776,7 @@ export default function SuperAdminPage() {
             }
 
             await fetchPortfolios();
-            await fetchAllPortfolios();
+            await fetchQuestionSets();
 
             //?tab= 으로 진입한 경우 해당 탭으로 ('제출목록으로 돌아가기' 복귀, 옛 회원관리 주소 이동)
             const initialTab = new URLSearchParams(window.location.search).get('tab');
@@ -804,7 +824,7 @@ export default function SuperAdminPage() {
                 break;
 
             case 'questions':
-                if (allPortfolios) setSelectedPortfolio(allPortfolios[0].id);
+                fetchQuestionSets();
                 break;
 
             default:
@@ -812,12 +832,12 @@ export default function SuperAdminPage() {
         }
     }, [activeTab, page]);
 
-    //질문 목록에 상위 포토폴리오 교체시
+    //질문 관리에서 질문지 교체시
     useEffect(() => {
-        if (selectedPortfolio) {
-            fetchQuestionsByPortfolio(selectedPortfolio);
+        if (selectedSetId) {
+            fetchQuestions(selectedSetId);
         }
-    }, [selectedPortfolio]);
+    }, [selectedSetId]);
 
     //질문 유형 체크박스 초기 생성
     useEffect(() => {
@@ -1046,6 +1066,8 @@ export default function SuperAdminPage() {
                                         isActive: true,
                                         order: portfolios?.content?.length ? portfolios?.content?.length + 1 : 0,
                                         categoryId: '',
+                                        //가장 많은 포트폴리오가 쓰는 질문지를 기본으로 선택
+                                        questionSetId: String(questionSets[0]?.id ?? ''),
                                         mood: '',
                                         domain: '',
                                         thumbnailFile: null,
@@ -1145,10 +1167,10 @@ export default function SuperAdminPage() {
                     <div>
                         <SectionHeader
                             title="질문 관리"
-                            description={`선택한 포트폴리오의 질문 ${questions.length}개 · ${new Set(questions.map((q) => q.step)).size}단계`}
+                            description={`${selectedSet?.name ?? '질문지'} · 질문 ${questions.length}개 · ${new Set(questions.map((q) => q.step)).size}단계 · 수정하면 포트폴리오 ${selectedSet?.portfolios.length ?? 0}개에 함께 적용됩니다`}
                             action={
                             <>
-                            <button onClick={() => openPortfolioPreview(selectedPortfolio)} disabled={!selectedPortfolio || questions.length === 0} className={`${BTN_SECONDARY} disabled:opacity-40 disabled:cursor-not-allowed`}>
+                            <button onClick={() => openPortfolioPreview(String(selectedSet?.portfolios[0]?.id ?? ''))} disabled={!selectedSet?.portfolios.length || questions.length === 0} className={`${BTN_SECONDARY} disabled:opacity-40 disabled:cursor-not-allowed`}>
                                 질문지 미리보기
                             </button>
                             <button
@@ -1157,7 +1179,6 @@ export default function SuperAdminPage() {
                                     const maxStep = questions.length > 0 ? Math.max(...questions.map((q) => q.step)) : 0;
                                     const nextStep = maxStep + 1;
                                     setQuestionForm({
-                                        portfolioId: selectedPortfolio,
                                         step: nextStep,
                                         title: '',
                                         description: '',
@@ -1174,7 +1195,7 @@ export default function SuperAdminPage() {
                                     setShowQuestionForm(true);
                                 }}
                                 className={BTN_PRIMARY}
-                                disabled={!selectedPortfolio}
+                                disabled={!selectedSet}
                             >
                                 <Icon name="plus" className="w-4 h-4" />새 질문 추가
                             </button>
@@ -1182,20 +1203,20 @@ export default function SuperAdminPage() {
                             }
                         />
 
-                        {/* 포트폴리오 선택 */}
-                        <div className="mb-8 flex flex-col sm:flex-row sm:items-center gap-3">
-                            <label className="text-sm font-semibold text-gray-500 shrink-0">포트폴리오 선택</label>
-                            <select value={selectedPortfolio} onChange={(e) => setSelectedPortfolio(e.target.value)} className="flex-1 sm:max-w-md px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-900 focus:outline-none focus:border-gray-900 transition-colors">
-                                {allPortfolios?.map((portfolio) => (
-                                    <option key={portfolio.id} value={portfolio.id}>
-                                        {portfolio.title}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                        {selectedSet && (
+                            <QuestionSetPanel
+                                sets={questionSets}
+                                selected={selectedSet}
+                                onSelect={setSelectedSetId}
+                                onChanged={async (selectId) => {
+                                    await fetchQuestionSets(selectId);
+                                    fetchPortfolios();
+                                }}
+                            />
+                        )}
 
                         {questions.length === 0 ? (
-                            <EmptyState icon="question" title="이 포트폴리오에는 아직 질문이 없습니다" description="'새 질문 추가'로 첫 질문을 만들어보세요" />
+                            <EmptyState icon="question" title="이 질문지에는 아직 질문이 없습니다" description="'새 질문 추가'로 첫 질문을 만들어보세요" />
                         ) : (
                             <div className="space-y-6 pb-10">
                                 {Array.from(new Set(questions.map((q) => q.step)))
@@ -1228,7 +1249,7 @@ export default function SuperAdminPage() {
                                                                 <button onClick={() => handleEditQuestion(question)} className={ACTION}>
                                                                     수정
                                                                 </button>
-                                                                <button onClick={() => handleDeleteQuestion(question.id)} className={ACTION_DANGER}>
+                                                                <button onClick={() => handleDeleteQuestion(question)} className={ACTION_DANGER}>
                                                                     삭제
                                                                 </button>
                                                             </div>
@@ -1331,7 +1352,7 @@ export default function SuperAdminPage() {
                         setEditingPortfolio(null);
                     }}
                 >
-                    <div className="bg-white rounded-lg p-8 max-w-2xl w-full border-2 border-black" onClick={(e) => e.stopPropagation()}>
+                    <div className="bg-white rounded-lg p-8 max-w-2xl w-full border-2 border-black max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                         <h3 className="text-2xl font-bold text-black mb-6">{editingPortfolio ? '포트폴리오 수정' : '새 포트폴리오 추가'}</h3>
                         <form onSubmit={handleCreateOrUpdatePortfolio} className="space-y-4">
                             <div>
@@ -1379,6 +1400,27 @@ export default function SuperAdminPage() {
                                     {selectCategory?.map((category) => (
                                         <option key={category.id} value={category.id}>
                                             {category.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-black mb-2">사용할 질문지</label>
+                                <select
+                                    required
+                                    value={portfolioForm.questionSetId}
+                                    onChange={(e) =>
+                                        setPortfolioForm({
+                                            ...portfolioForm,
+                                            questionSetId: e.target.value,
+                                        })
+                                    }
+                                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
+                                >
+                                    <option value="">질문지 선택</option>
+                                    {questionSets.map((set) => (
+                                        <option key={set.id} value={set.id}>
+                                            {set.name} (질문 {set.questionCount}개)
                                         </option>
                                     ))}
                                 </select>

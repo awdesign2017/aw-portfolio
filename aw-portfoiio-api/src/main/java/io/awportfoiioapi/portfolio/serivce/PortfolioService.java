@@ -17,7 +17,7 @@ public interface PortfolioService {
     List<PortfolioResponse> getPortfolioList();
     PortfolioGetDetailResponse getPortfolioDetail(Long id);
     List<PortfolioResponse> getPortfolioList(Boolean active,Long categoryId);
-    List<PortfoliosGetDetailResponse>  getPortfolioDetailOptions(Long id);
+    List<PortfoliosGetDetailResponse>  getPortfolioDetailOptions(Long id, Long submissionId);
     PortfoliosOneGetResponse getPortfolioOneDetail(Long portfolioId);
     ApiResponse createPortfolio(PortfolioPostRequest request);
     ApiResponse modifyPortfolio(PortfolioPutRequest request);

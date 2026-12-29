@@ -10,6 +10,7 @@ public class PortfoliosGetDetailResponse {
     
     private Long id;
     private Long portfolioId;
+    private Long questionSetId;
     private String description;
     private Boolean isRequired;
     private Integer maxLength;
@@ -23,9 +24,10 @@ public class PortfoliosGetDetailResponse {
     private String title;
     
     @QueryProjection
-    public PortfoliosGetDetailResponse(Long id, Long portfolioId, String description, Boolean isRequired, Integer maxLength, Integer minLength, String options, Integer order, String questionType, Boolean requireMinLength, Integer step, String thumbnail, String title) {
+    public PortfoliosGetDetailResponse(Long id, Long portfolioId, Long questionSetId, String description, Boolean isRequired, Integer maxLength, Integer minLength, String options, Integer order, String questionType, Boolean requireMinLength, Integer step, String thumbnail, String title) {
         this.id = id;
         this.portfolioId = portfolioId;
+        this.questionSetId = questionSetId;
         this.description = description;
         this.isRequired = isRequired;
         this.maxLength = maxLength;

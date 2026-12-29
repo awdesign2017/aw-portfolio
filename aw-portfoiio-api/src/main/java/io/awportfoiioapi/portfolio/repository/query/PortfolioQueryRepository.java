@@ -17,7 +17,7 @@ public interface PortfolioQueryRepository {
     List<PortfolioResponse> getPortfolioList();
     List<PortfolioResponse> getPortfolioList(Boolean active,Long categoryId);
     
-    List<PortfoliosGetDetailResponse>  getPortfolioDetailOptions(Long id);
+    List<PortfoliosGetDetailResponse> getPortfolioDetailOptions(Long id, Long questionSetId);
     List<PortfolioQuestionCountResponse> findByQuestionCount();
     List<PortfolioSubmissionCountResponse> findBySubmissionCount();
     

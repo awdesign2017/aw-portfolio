@@ -21,6 +21,9 @@ public class SubmissionPostRequest {
     
     private String response;
     
+    // 고객이 작성 중인 화면의 질문지 (새로 저장할 때만 사용)
+    private Long questionSetId;
+    
     
     private List<OptionFileRequest> optionFiles;
       

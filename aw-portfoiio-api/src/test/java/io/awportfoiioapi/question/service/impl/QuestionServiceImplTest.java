@@ -37,6 +37,7 @@ class QuestionServiceImplTest extends RepositoryAndServiceTestSupport {
                 500,
                 Boolean.TRUE,
                 Boolean.TRUE,
+                null,
                 null
         );
         assertThatThrownBy(() ->
@@ -61,6 +62,7 @@ class QuestionServiceImplTest extends RepositoryAndServiceTestSupport {
                 500,
                 Boolean.TRUE,
                 Boolean.TRUE,
+                null,
                 null
         );
         
@@ -93,7 +95,8 @@ class QuestionServiceImplTest extends RepositoryAndServiceTestSupport {
                 500,
                 Boolean.TRUE,
                 Boolean.TRUE,
-                "sdsdsdsd"
+                "sdsdsdsd",
+                null
         );
         ApiResponse question = questionService.createQuestion(request);
         System.out.println("question = " + question);
@@ -120,6 +123,7 @@ class QuestionServiceImplTest extends RepositoryAndServiceTestSupport {
                 500,
                 Boolean.TRUE,
                 Boolean.TRUE,
+                null,
                 null
         );
         ApiResponse question = questionService.createQuestion(request);
@@ -149,7 +153,8 @@ class QuestionServiceImplTest extends RepositoryAndServiceTestSupport {
                 500,
                 Boolean.TRUE,
                 Boolean.TRUE,
-                "{sdsdsdsd}"
+                "{sdsdsdsd}",
+                null
         );
         ApiResponse question = questionService.createQuestion(request);
         System.out.println("question = " + question);

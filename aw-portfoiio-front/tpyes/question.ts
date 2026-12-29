@@ -1,5 +1,4 @@
 export interface QuestionForm {
-  portfolioId: string;
   step: number;
   title: string;
   description: string;

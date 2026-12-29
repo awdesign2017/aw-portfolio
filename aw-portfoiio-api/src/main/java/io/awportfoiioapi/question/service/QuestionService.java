@@ -11,6 +11,7 @@ import java.util.List;
 public interface QuestionService {
 
     List<QuestionGetResponse> getQuestion(Long portfolioId);
+    List<QuestionGetResponse> getQuestionBySet(Long questionSetId);
     ApiResponse createQuestion(QuestionPostRequest request);
     ApiResponse modifyQuestion(QuestionPutRequest request);
     ApiResponse deleteQuestion(Long ID);

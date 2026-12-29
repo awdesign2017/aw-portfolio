@@ -13,6 +13,11 @@ import io.awportfoiioapi.portfolio.dto.response.*;
 import io.awportfoiioapi.portfolio.entity.Portfolio;
 import io.awportfoiioapi.portfolio.repository.PortfolioRepository;
 import io.awportfoiioapi.portfolio.serivce.PortfolioService;
+import io.awportfoiioapi.question.respotiroy.QuestionRepository;
+import io.awportfoiioapi.questionset.entity.QuestionSet;
+import io.awportfoiioapi.questionset.repository.QuestionSetRepository;
+import io.awportfoiioapi.submission.entity.Submission;
+import io.awportfoiioapi.submission.repository.SubmissionRepository;
 import io.awportfoiioapi.utils.S3FileUtils;
 import io.awportfoiioapi.utils.UploadResult;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +31,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -36,6 +42,9 @@ public class PortfolioServiceImpl implements PortfolioService {
     private final PortfolioRepository portfolioRepository;
     private final CategoryRepository categoryRepository;
     private final CommonFileRepository commonFileRepository;
+    private final QuestionSetRepository questionSetRepository;
+    private final QuestionRepository questionRepository;
+    private final SubmissionRepository submissionRepository;
     private final S3FileUtils s3FileUtils;
     
     @Override
@@ -184,8 +193,18 @@ public class PortfolioServiceImpl implements PortfolioService {
     }
     
     @Override
-    public List<PortfoliosGetDetailResponse> getPortfolioDetailOptions(Long id) {
-        List<PortfoliosGetDetailResponse> portfolioDetailOptions = portfolioRepository.getPortfolioDetailOptions(id);
+    public List<PortfoliosGetDetailResponse> getPortfolioDetailOptions(Long id, Long submissionId) {
+        // 이어쓰기·상세보기는 작성 당시의 질문지, 새로 작성할 때는 포트폴리오의 현재 질문지
+        QuestionSet questionSet = Optional.ofNullable(submissionId)
+                .flatMap(submissionRepository::findById)
+                .filter(submission -> submission.getPortfolio() != null && id.equals(submission.getPortfolio().getId()))
+                .map(Submission::getQuestionSet)
+                .or(() -> portfolioRepository.findById(id).map(Portfolio::getQuestionSet))
+                .orElse(null);
+        if (questionSet == null) {
+            return List.of();
+        }
+        List<PortfoliosGetDetailResponse> portfolioDetailOptions = portfolioRepository.getPortfolioDetailOptions(id, questionSet.getId());
         portfolioDetailOptions
                 .stream()
                 .filter(item -> item.getThumbnail() != null && StringUtils.hasText(item.getThumbnail()))
@@ -261,11 +280,17 @@ public class PortfolioServiceImpl implements PortfolioService {
             thumbnailUrl = uploadResult.url();
         }
 
+        // 질문지를 고르지 않으면 이 포트폴리오 전용 빈 질문지를 만든다
+        QuestionSet questionSet = request.getQuestionSetId() != null
+                ? findQuestionSet(request.getQuestionSetId())
+                : questionSetRepository.save(QuestionSet.builder().name(request.getTitle()).build());
+
         // Portfolio는 항상 생성
         Portfolio portfolio = Portfolio.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .category(category)
+                .questionSet(questionSet)
                 .slug(request.getSlug())
                 .domain(request.getDomain())
                 .thumbnail(thumbnailUrl) // null 가능
@@ -326,6 +351,11 @@ public class PortfolioServiceImpl implements PortfolioService {
             portfolio.updateCategory(null);
         }
         
+        // 질문지 (보내지 않으면 유지)
+        if (request.getQuestionSetId() != null) {
+            portfolio.updateQuestionSet(findQuestionSet(request.getQuestionSetId()));
+        }
+        
         // 썸네일 수정 여부
         PortfolioPutRequest.ThumbnailRequest thumbnail = request.getThumbnail();
         
@@ -363,10 +393,18 @@ public class PortfolioServiceImpl implements PortfolioService {
             commonFileRepository.delete(file);
         }
         
+        // 다른 포트폴리오와 함께 쓰는 질문이 같이 지워지지 않도록 연결을 먼저 끊는다
+        questionRepository.detachPortfolio(id);
+        
         // 포트폴리오 삭제
         portfolioRepository.delete(portfolio);
         
         return new ApiResponse(200, true, "포트폴리오가 삭제되었습니다.");
+    }
+    
+    private QuestionSet findQuestionSet(Long id) {
+        return questionSetRepository.findById(id)
+                .orElseThrow(() -> new CategoryAndPortfolioException("존재하지 않는 질문지입니다.", "questionSetId"));
     }
     
     private void deleteThumbnail(Portfolio portfolio) {

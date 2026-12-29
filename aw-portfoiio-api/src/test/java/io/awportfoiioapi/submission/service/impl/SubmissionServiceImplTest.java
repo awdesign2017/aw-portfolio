@@ -66,6 +66,7 @@ class SubmissionServiceImplTest extends RepositoryAndServiceTestSupport {
                                 "    }\n" +
                                 "  ]\n" +
                                 "}",
+                        null,
                         List.of(optionFileRequest)
                 );
     
@@ -135,6 +136,7 @@ class SubmissionServiceImplTest extends RepositoryAndServiceTestSupport {
                                 "  }\n" +
                                 "]\n" +
                                 "}",
+                        null,
                         List.of(optionFileRequest)
                 );
     

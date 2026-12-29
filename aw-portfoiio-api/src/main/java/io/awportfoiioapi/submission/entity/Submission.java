@@ -3,6 +3,7 @@ package io.awportfoiioapi.submission.entity;
 import io.awportfoiioapi.mapperd.DateSuperClass;
 import io.awportfoiioapi.member.entrity.Member;
 import io.awportfoiioapi.portfolio.entity.Portfolio;
+import io.awportfoiioapi.questionset.entity.QuestionSet;
 import io.awportfoiioapi.submission.dto.request.SubmissionPostDraftRequest;
 import io.awportfoiioapi.submission.dto.request.SubmissionPostRequest;
 import jakarta.persistence.*;
@@ -31,6 +32,11 @@ public class Submission extends DateSuperClass {
     @JoinColumn(name = "PORTFOLIO_ID")
     @ManyToOne(fetch = FetchType.LAZY)
     private Portfolio portfolio;
+    
+    // 작성 당시의 질문지 ID (포트폴리오의 질문지가 바뀌어도 유지)
+    @JoinColumn(name = "QUESTION_SET_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private QuestionSet questionSet;
     
     @JoinColumn(name = "MEMBER_ID")
     @ManyToOne(fetch = FetchType.LAZY)

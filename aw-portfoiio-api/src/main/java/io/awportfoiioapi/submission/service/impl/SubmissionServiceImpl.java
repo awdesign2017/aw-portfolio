@@ -10,6 +10,8 @@ import io.awportfoiioapi.member.entrity.Member;
 import io.awportfoiioapi.member.repository.MemberRepository;
 import io.awportfoiioapi.portfolio.entity.Portfolio;
 import io.awportfoiioapi.portfolio.repository.PortfolioRepository;
+import io.awportfoiioapi.questionset.entity.QuestionSet;
+import io.awportfoiioapi.questionset.repository.QuestionSetRepository;
 import io.awportfoiioapi.submission.dto.request.SubmissionPostDraftRequest;
 import io.awportfoiioapi.submission.dto.request.SubmissionPostRequest;
 import io.awportfoiioapi.submission.dto.request.SubmissionPutRequest;
@@ -40,6 +42,7 @@ public class SubmissionServiceImpl implements SubmissionService {
     private final PortfolioRepository portfolioRepository;
     private final MemberRepository memberRepository;
     private final CommonFileRepository commonFileRepository;
+    private final QuestionSetRepository questionSetRepository;
     private final S3FileUtils s3FileUtils;
     private final ObjectMapper objectMapper;
     
@@ -177,6 +180,7 @@ public class SubmissionServiceImpl implements SubmissionService {
             submission = submissionRepository.save(
                     Submission.builder()
                             .portfolio(portfolio)
+                            .questionSet(resolveQuestionSet(request.getQuestionSetId(), portfolio))
                             .member(member)
                             .submissionJson(request.getResponse())
                             .companyName(member.getLoginId())
@@ -275,6 +279,7 @@ public class SubmissionServiceImpl implements SubmissionService {
             submission = submissionRepository.save(
                     Submission.builder()
                             .portfolio(portfolio)
+                            .questionSet(resolveQuestionSet(request.getQuestionSetId(), portfolio))
                             .member(member)
                             .submissionJson(request.getResponse())
                             .companyName(member.getLoginId())
@@ -369,5 +374,12 @@ public class SubmissionServiceImpl implements SubmissionService {
         }
         
         return new ApiResponse(200, true, "임시저장 되었습니다.", submission.getId());
+    }
+    
+    // 답변은 질문 번호로 저장되므로, 고객이 실제로 보고 작성한 질문지를 기록한다
+    private QuestionSet resolveQuestionSet(Long questionSetId, Portfolio portfolio) {
+        return Optional.ofNullable(questionSetId)
+                .flatMap(questionSetRepository::findById)
+                .orElse(portfolio.getQuestionSet());
     }
 }

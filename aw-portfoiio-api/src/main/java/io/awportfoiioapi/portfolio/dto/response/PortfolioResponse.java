@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 public class PortfolioResponse {
     private Long id;
     private Long categoryId;
+    private Long questionSetId;
     private String title;
     private String description;
     private String domain;
@@ -28,9 +29,10 @@ public class PortfolioResponse {
     }
     
     @QueryProjection
-    public PortfolioResponse(Long id, Long categoryId, String title, String description, String domain, Integer order, String slug, String thumbnail, Boolean isActive) {
+    public PortfolioResponse(Long id, Long categoryId, Long questionSetId, String title, String description, String domain, Integer order, String slug, String thumbnail, Boolean isActive) {
         this.id = id;
         this.categoryId = categoryId;
+        this.questionSetId = questionSetId;
         this.title = title;
         this.description = description;
         this.domain = domain;

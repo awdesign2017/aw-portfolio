@@ -39,6 +39,7 @@ class PortfolioServiceImplTest extends RepositoryAndServiceTestSupport {
         );
         PortfolioPostRequest request = new PortfolioPostRequest(
                 1L,
+                null,
                 "포트폴리오 타이틀",
                 "포트폴리오 설명",
                 "포트폴리오 도메인",
@@ -61,6 +62,7 @@ class PortfolioServiceImplTest extends RepositoryAndServiceTestSupport {
         );
         PortfolioPostRequest request = new PortfolioPostRequest(
                 null,
+                null,
                 "포트폴리오 타이틀",
                 "포트폴리오 설명",
                 "포트폴리오 도메인",
@@ -78,6 +80,7 @@ class PortfolioServiceImplTest extends RepositoryAndServiceTestSupport {
     void test3(){
         PortfolioPostRequest request = new PortfolioPostRequest(
                 1L,
+                null,
                 "포트폴리오 타이틀",
                 "포트폴리오 설명",
                 "포트폴리오 도메인",
@@ -95,6 +98,7 @@ class PortfolioServiceImplTest extends RepositoryAndServiceTestSupport {
     @Test
     void test4(){
         PortfolioPostRequest request = new PortfolioPostRequest(
+                null,
                 null,
                 "포트폴리오 타이틀",
                 "포트폴리오 설명",
@@ -210,7 +214,7 @@ class PortfolioServiceImplTest extends RepositoryAndServiceTestSupport {
     @DisplayName("포트폴리오 상세조회(유저화면에서)")
     @Test
     void test15(){
-        List<PortfoliosGetDetailResponse> portfolioDetailOptions = portfolioService.getPortfolioDetailOptions(7L);
+        List<PortfoliosGetDetailResponse> portfolioDetailOptions = portfolioService.getPortfolioDetailOptions(7L, null);
         System.out.println("portfolioDetailOptions = " + portfolioDetailOptions);
     }
     

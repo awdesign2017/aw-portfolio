@@ -13,6 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Data
 public class PortfolioPostRequest {
     private Long categoryId;
+    private Long questionSetId;
     @NotBlank(message = "포트폴리오 제목은 필수입력 입니다.")
     private String title;
     @NotBlank(message = "포트폴리오 설명은 필수입력 입니다.")

@@ -5,6 +5,7 @@ import { restoreRefunds, refundProblem, type Refund } from './refundRules';
 
 export interface Question {
     id: string;
+    questionSetId?: number | string;
     step: number;
     title: string;
     description?: string;
@@ -160,6 +161,8 @@ export function buildPayload(portfolioId: string, submissionId: string | null, q
     const body = new FormData();
     if (submissionId) body.append('submissionId', submissionId);
     body.append('portfolioId', portfolioId);
+    // 작성 도중 관리자가 질문지 연결을 바꿔도 지금 보고 있는 질문지로 저장되게 합니다.
+    if (!submissionId && questions[0]?.questionSetId) body.append('questionSetId', String(questions[0].questionSetId));
     const response = { ...answers };
     const fileKeys: string[] = [];
     let index = 0;

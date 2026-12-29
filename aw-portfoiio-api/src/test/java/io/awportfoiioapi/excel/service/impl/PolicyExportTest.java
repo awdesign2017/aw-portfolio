@@ -6,6 +6,7 @@ import io.awportfoiioapi.excel.dto.response.ExcelColumnResponse;
 import io.awportfoiioapi.portfolio.entity.Portfolio;
 import io.awportfoiioapi.portfolio.repository.PortfolioRepository;
 import io.awportfoiioapi.question.respotiroy.QuestionRepository;
+import io.awportfoiioapi.questionset.entity.QuestionSet;
 import io.awportfoiioapi.submission.entity.Submission;
 import io.awportfoiioapi.submission.repository.SubmissionRepository;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -33,7 +34,8 @@ class PolicyExportTest {
                 new ExcelColumnResponse(2L, 2L, 2, "REFUND", "환불")));
         when(submissions.findById(2L)).thenReturn(Optional.of(submission));
         when(submission.getSubmissionJson()).thenReturn(json);
-        var service = new ExcelServiceImpl(questions, submissions, portfolios, null, null, new ObjectMapper());
+        when(submission.getQuestionSet()).thenReturn(QuestionSet.builder().id(1L).build());
+        var service = new ExcelServiceImpl(questions, submissions, portfolios, null, new ObjectMapper());
         byte[] result = service.createSubmissionExcel(new ExcelRequest(1L, 2L));
         try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(result))) {
             var row = workbook.getSheetAt(0).getRow(1);
