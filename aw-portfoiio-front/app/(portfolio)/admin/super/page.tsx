@@ -16,7 +16,7 @@ import { Category, CategoryContent, CategorySelect } from '@/tpyes/category';
 import { QuestionService } from '@/services/question.service';
 import { QuestionForm } from '@/tpyes/question';
 import { QuestionSetService } from '@/services/questionSet.service';
-import { QuestionSet } from '@/tpyes/questionSet';
+import { isArchived, QuestionSet } from '@/tpyes/questionSet';
 import QuestionSetPanel from './QuestionSetPanel';
 import { SubmissionService } from '@/services/submission.service';
 import { Submission } from '@/tpyes/submission';
@@ -1418,11 +1418,13 @@ export default function SuperAdminPage() {
                                     className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
                                 >
                                     <option value="">질문지 선택</option>
-                                    {questionSets.map((set) => (
-                                        <option key={set.id} value={set.id}>
-                                            {set.name} (질문 {set.questionCount}개)
-                                        </option>
-                                    ))}
+                                    {questionSets
+                                        .filter((set) => !isArchived(set) || String(set.id) === portfolioForm.questionSetId)
+                                        .map((set) => (
+                                            <option key={set.id} value={set.id}>
+                                                {set.name} (질문 {set.questionCount}개)
+                                            </option>
+                                        ))}
                                 </select>
                             </div>
                             <div>

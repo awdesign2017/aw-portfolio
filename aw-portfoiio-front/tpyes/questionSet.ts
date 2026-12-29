@@ -15,3 +15,6 @@ export interface QuestionSetCompare {
   questionSetName: string | null;
   differences: string[]; // 비어 있으면 질문이 같음
 }
+
+//포트폴리오는 쓰지 않고 예전 제출 자료를 여는 데만 필요한 질문지
+export const isArchived = (set: QuestionSet) => set.portfolios.length === 0 && set.submissionCount > 0;

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRequest } from '@/hooks/useRequest';
 import { QuestionSetService } from '@/services/questionSet.service';
-import { QuestionSet, QuestionSetCompare } from '@/tpyes/questionSet';
+import { isArchived, QuestionSet, QuestionSetCompare } from '@/tpyes/questionSet';
 
 const BUTTON = 'px-3.5 py-2 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:border-gray-400 transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
 
@@ -22,6 +22,7 @@ export default function QuestionSetPanel({ sets, selected, onSelect, onChanged }
     const [rows, setRows] = useState<QuestionSetCompare[]>();
     const [checked, setChecked] = useState<number[]>([]);
     const [busy, setBusy] = useState(false);
+    const [showArchived, setShowArchived] = useState(false);
     const id = String(selected.id);
 
     //다른 질문지를 고르면 연결 화면을 닫음
@@ -95,7 +96,9 @@ export default function QuestionSetPanel({ sets, selected, onSelect, onChanged }
     };
 
     const used = sets.filter((set) => set.portfolios.length > 0);
-    const unused = sets.filter((set) => set.portfolios.length === 0);
+    const unused = sets.filter((set) => set.portfolios.length === 0 && !isArchived(set));
+    const archived = sets.filter(isArchived);
+    const listedArchived = archived.filter((set) => showArchived || set.id === selected.id);
     const deletable = selected.portfolios.length === 0 && selected.submissionCount === 0;
 
     return (
@@ -122,7 +125,15 @@ export default function QuestionSetPanel({ sets, selected, onSelect, onChanged }
                             {unused.map((set) => (
                                 <option key={set.id} value={set.id}>
                                     {set.name}
-                                    {set.submissionCount > 0 && ` (이전 제출 ${set.submissionCount}건 보관)`}
+                                </option>
+                            ))}
+                        </optgroup>
+                    )}
+                    {listedArchived.length > 0 && (
+                        <optgroup label="예전 질문지 (제출 자료 보관용)">
+                            {listedArchived.map((set) => (
+                                <option key={set.id} value={set.id}>
+                                    {set.name} (제출 {set.submissionCount}건)
                                 </option>
                             ))}
                         </optgroup>
@@ -140,6 +151,13 @@ export default function QuestionSetPanel({ sets, selected, onSelect, onChanged }
                     </button>
                 </div>
             </div>
+
+            {archived.length > 0 && (
+                <label className="flex items-center gap-2 text-xs text-gray-500 cursor-pointer w-fit">
+                    <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="w-4 h-4 accent-black" />
+                    예전 질문지 {archived.length}개도 목록에 표시 (기존 제출 자료 보관용)
+                </label>
+            )}
 
             <div className="bg-white rounded-2xl border border-gray-200 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
