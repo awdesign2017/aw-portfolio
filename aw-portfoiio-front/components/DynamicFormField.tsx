@@ -51,6 +51,7 @@ interface DynamicFormFieldProps {
     onChange: (value: any) => void;
     error?: string;
     disabled?: boolean;
+    hideHeader?: boolean; // 제목·설명을 바깥에서 그리는 경우
 }
 
 /** 안전 파싱 + 타입가드 */
@@ -79,7 +80,7 @@ function isCheckboxInputOptions(o: AnyOptions): o is CheckboxInputOptions {
     return !!o && Array.isArray((o as any).inputs);
 }
 
-export default function DynamicFormField({ question, value, onChange, error, disabled }: DynamicFormFieldProps) {
+export default function DynamicFormField({ question, value, onChange, error, disabled, hideHeader }: DynamicFormFieldProps) {
     //hooks
     const { request } = useRequest();
 
@@ -138,33 +139,35 @@ export default function DynamicFormField({ question, value, onChange, error, dis
         };
     }, [showPreview]);
 
+    // 제목 · 설명 (모든 유형 공통)
+    const header = hideHeader ? null : (
+        <div className="mb-3">
+            <div className="flex items-center gap-2 text-lg font-semibold text-black">
+                <span>{question.title}</span>
+                {question.isRequired && <span className="text-red-500">*</span>}
+                {question.thumbnail && (
+                    <div className="relative">
+                        <button type="button" className="px-3 py-1 border border-gray-300 rounded-full text-sm" onClick={() => setShowPreview((prev) => !prev)}>
+                            예시 보기
+                        </button>
+                        {showPreview && (
+                            <div ref={previewRef} className="absolute top-full right-0 md:right-auto md:left-0 mt-2 z-50 w-[11rem] md:w-[22rem] border border-gray-300 shadow-lg bg-white rounded-lg p-2">
+                                <img src={question.thumbnail} alt={question.title} className="w-full h-auto object-cover rounded" />
+                            </div>
+                        )}
+                    </div>
+                )}
+            </div>
+            {question.description && <p className="text-base text-gray-600 mt-1">{question.description}</p>}
+        </div>
+    );
+
     // 텍스트 입력
     if (questionType === 'text') {
         const isNumber = (parsedOptions as any)?.isNumber === true;
         return (
             <div className="space-y-3">
-                <label className="block">
-                    <div className="flex items-center gap-1 text-lg font-semibold text-black">
-                        <span>{question.title}</span>
-                        {question.isRequired && <span className="text-red-500">*</span>}
-                        {question.thumbnail && (
-                            <div className="relative inline-flex items-center gap-1">
-                                <span className="text-xs text-gray-400 hover:text-black cursor-pointer" onClick={() => setShowPreview((prev) => !prev)}>
-                                    <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="30" height="30" viewBox="0 0 50 50">
-                                        <path d="M25,2C12.318,2,2,12.318,2,25s10.318,23,23,23s23-10.318,23-23S37.682,2,25,2z M26.797,36.935 c0,0.216-0.144,0.358-0.358,0.358h-2.726c-0.217,0-0.359-0.143-0.359-0.358v-3.084c0-0.215,0.143-0.358,0.359-0.358h2.726 c0.215,0,0.358,0.144,0.358,0.358V36.935z M29.952,23.268l-2.403,3.3c-0.717,0.968-0.933,1.47-0.933,2.689v1.147 c0,0.215-0.143,0.358-0.358,0.358h-2.367c-0.215,0.004-0.358-0.14-0.358-0.355v-1.47c0-1.436,0.322-2.188,1.075-3.229l2.404-3.3 c1.254-1.721,1.684-2.546,1.684-3.766c0-2.044-1.434-3.335-3.479-3.335c-2.008,0-3.299,1.219-3.729,3.407 c-0.036,0.215-0.179,0.323-0.395,0.287l-2.259-0.395c-0.216-0.036-0.323-0.179-0.288-0.395c0.539-3.443,3.014-5.703,6.744-5.703 c3.872,0,6.49,2.546,6.49,6.097C31.78,20.327,31.172,21.582,29.952,23.268z"></path>
-                                    </svg>
-                                </span>
-
-                                {showPreview && (
-                                    <div ref={previewRef} className="absolute top-[0.5rem] md:top-[-10.5rem] left-[-8rem] md:left-[4rem] z-50 w-[11rem] md:w-[22rem] border border-gray-300 shadow-lg bg-white rounded-lg p-2">
-                                        <img src={question.thumbnail} alt={question.title} className="w-full h-auto object-cover rounded" />
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                    {question.description && <span className="block text-sm text-gray-600 mt-1">{question.description}</span>}
-                </label>
+                {header}
                 <input
                     type="text"
                     inputMode={isNumber ? 'numeric' : 'text'}
@@ -176,7 +179,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                     maxLength={question.maxLength}
                     disabled={disabled}
                 />
-                {error && <p className="text-sm text-red-500">{error}</p>}
+                {error && <p className="text-sm text-red-600">{error}</p>}
             </div>
         );
     }
@@ -185,29 +188,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
     if (questionType === 'textarea') {
         return (
             <div className="space-y-3">
-                <label className="block">
-                    <div className="flex items-center gap-1 text-lg font-semibold text-black">
-                        <span>{question.title}</span>
-                        {question.isRequired && <span className="text-red-500">*</span>}
-
-                        {question.thumbnail && (
-                            <div className="relative inline-flex items-center gap-1">
-                                <span className="text-xs text-gray-400 hover:text-black cursor-pointer" onClick={() => setShowPreview((prev) => !prev)}>
-                                    <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="30" height="30" viewBox="0 0 50 50">
-                                        <path d="M25,2C12.318,2,2,12.318,2,25s10.318,23,23,23s23-10.318,23-23S37.682,2,25,2z M26.797,36.935 c0,0.216-0.144,0.358-0.358,0.358h-2.726c-0.217,0-0.359-0.143-0.359-0.358v-3.084c0-0.215,0.143-0.358,0.359-0.358h2.726 c0.215,0,0.358,0.144,0.358,0.358V36.935z M29.952,23.268l-2.403,3.3c-0.717,0.968-0.933,1.47-0.933,2.689v1.147 c0,0.215-0.143,0.358-0.358,0.358h-2.367c-0.215,0.004-0.358-0.14-0.358-0.355v-1.47c0-1.436,0.322-2.188,1.075-3.229l2.404-3.3 c1.254-1.721,1.684-2.546,1.684-3.766c0-2.044-1.434-3.335-3.479-3.335c-2.008,0-3.299,1.219-3.729,3.407 c-0.036,0.215-0.179,0.323-0.395,0.287l-2.259-0.395c-0.216-0.036-0.323-0.179-0.288-0.395c0.539-3.443,3.014-5.703,6.744-5.703 c3.872,0,6.49,2.546,6.49,6.097C31.78,20.327,31.172,21.582,29.952,23.268z"></path>
-                                    </svg>
-                                </span>
-
-                                {showPreview && (
-                                    <div ref={previewRef} className="absolute top-[0.5rem] md:top-[-10.5rem] left-[-8rem] md:left-[4rem] z-50 w-[11rem] md:w-[22rem] border border-gray-300 shadow-lg bg-white rounded-lg p-2">
-                                        <img src={question.thumbnail} alt={question.title} className="w-full h-auto object-cover rounded" />
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                    {question.description && <span className="block text-sm text-gray-600 mt-1">{question.description}</span>}
-                </label>
+                {header}
                 <textarea
                     value={value ?? ''}
                     aria-label={question.title}
@@ -218,7 +199,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                     maxLength={question.maxLength}
                     disabled={disabled}
                 />
-                {error && <p className="text-sm text-red-500">{error}</p>}
+                {error && <p className="text-sm text-red-600">{error}</p>}
             </div>
         );
     }
@@ -237,28 +218,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
 
         return (
             <div className="space-y-3">
-                <label className="block">
-                    <div className="flex items-center gap-1 text-lg font-semibold text-black">
-                        <span>{question.title}</span>
-                        {question.isRequired && <span className="text-red-500">*</span>}
-                        {question.thumbnail && (
-                            <div className="relative inline-flex items-center gap-1">
-                                <span className="text-xs text-gray-400 hover:text-black cursor-pointer" onClick={() => setShowPreview((prev) => !prev)}>
-                                    <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="30" height="30" viewBox="0 0 50 50">
-                                        <path d="M25,2C12.318,2,2,12.318,2,25s10.318,23,23,23s23-10.318,23-23S37.682,2,25,2z M26.797,36.935 c0,0.216-0.144,0.358-0.358,0.358h-2.726c-0.217,0-0.359-0.143-0.359-0.358v-3.084c0-0.215,0.143-0.358,0.359-0.358h2.726 c0.215,0,0.358,0.144,0.358,0.358V36.935z M29.952,23.268l-2.403,3.3c-0.717,0.968-0.933,1.47-0.933,2.689v1.147 c0,0.215-0.143,0.358-0.358,0.358h-2.367c-0.215,0.004-0.358-0.14-0.358-0.355v-1.47c0-1.436,0.322-2.188,1.075-3.229l2.404-3.3 c1.254-1.721,1.684-2.546,1.684-3.766c0-2.044-1.434-3.335-3.479-3.335c-2.008,0-3.299,1.219-3.729,3.407 c-0.036,0.215-0.179,0.323-0.395,0.287l-2.259-0.395c-0.216-0.036-0.323-0.179-0.288-0.395c0.539-3.443,3.014-5.703,6.744-5.703 c3.872,0,6.49,2.546,6.49,6.097C31.78,20.327,31.172,21.582,29.952,23.268z"></path>
-                                    </svg>
-                                </span>
-
-                                {showPreview && (
-                                    <div ref={previewRef} className="absolute top-[0.5rem] md:top-[-10.5rem] left-[-8rem] md:left-[4rem] z-50 w-[11rem] md:w-[22rem] border border-gray-300 shadow-lg bg-white rounded-lg p-2">
-                                        <img src={question.thumbnail} alt={question.title} className="w-full h-auto object-cover rounded" />
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                    {question.description && <span className="block text-sm text-gray-600 mt-1">{question.description}</span>}
-                </label>
+                {header}
 
                 {/* 첫 번째 입력 */}
                 <input
@@ -328,7 +288,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                     )}
                 </div>
 
-                {error && <p className="text-sm text-red-500">{error}</p>}
+                {error && <p className="text-sm text-red-600">{error}</p>}
             </div>
         );
     }
@@ -338,29 +298,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
         const existingFiles = Array.isArray(value) ? value : [];
         return (
             <div className="space-y-3">
-                <label className="block">
-                    <div className="flex items-center gap-1 text-lg font-semibold text-black">
-                        <span>{question.title}</span>
-                        {question.isRequired && <span className="text-red-500">*</span>}
-
-                        {question.thumbnail && (
-                            <div className="relative inline-flex items-center gap-1">
-                                <span className="text-xs text-gray-400 hover:text-black cursor-pointer" onClick={() => setShowPreview((prev) => !prev)}>
-                                    <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="30" height="30" viewBox="0 0 50 50">
-                                        <path d="M25,2C12.318,2,2,12.318,2,25s10.318,23,23,23s23-10.318,23-23S37.682,2,25,2z M26.797,36.935 c0,0.216-0.144,0.358-0.358,0.358h-2.726c-0.217,0-0.359-0.143-0.359-0.358v-3.084c0-0.215,0.143-0.358,0.359-0.358h2.726 c0.215,0,0.358,0.144,0.358,0.358V36.935z M29.952,23.268l-2.403,3.3c-0.717,0.968-0.933,1.47-0.933,2.689v1.147 c0,0.215-0.143,0.358-0.358,0.358h-2.367c-0.215,0.004-0.358-0.14-0.358-0.355v-1.47c0-1.436,0.322-2.188,1.075-3.229l2.404-3.3 c1.254-1.721,1.684-2.546,1.684-3.766c0-2.044-1.434-3.335-3.479-3.335c-2.008,0-3.299,1.219-3.729,3.407 c-0.036,0.215-0.179,0.323-0.395,0.287l-2.259-0.395c-0.216-0.036-0.323-0.179-0.288-0.395c0.539-3.443,3.014-5.703,6.744-5.703 c3.872,0,6.49,2.546,6.49,6.097C31.78,20.327,31.172,21.582,29.952,23.268z"></path>
-                                    </svg>
-                                </span>
-
-                                {showPreview && (
-                                    <div ref={previewRef} className="absolute top-[0.5rem] md:top-[-10.5rem] left-[-8rem] md:left-[4rem] z-50 w-[11rem] md:w-[22rem] border border-gray-300 shadow-lg bg-white rounded-lg p-2">
-                                        <img src={question.thumbnail} alt={question.title} className="w-full h-auto object-cover rounded" />
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                    {question.description && <span className="block text-sm text-gray-600 mt-1">{question.description}</span>}
-                </label>
+                {header}
                 <div
                     role="button"
                     data-entry-action
@@ -386,9 +324,9 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                         files.forEach((file) => onChange(file));
                     }}
                     className={`w-full px-4 py-8 border-2 rounded-lg text-center transition-all 
-          ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer border-gray-300 hover:border-black'}`}
+          ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer border-gray-300 hover:border-[#1c201f] hover:bg-gray-50'}`}
                 >
-                    <p className="text-sm text-gray-700 font-medium">{existingFiles.length + (value?.newFiles?.length || 0) > 0 ? '파일을 더 추가하려면 클릭하거나 드래그하세요.' : '클릭하거나 파일을 드래그하여 업로드할 수 있습니다.'}</p>
+                    <p className="text-base text-gray-700 font-medium">{existingFiles.length + (value?.newFiles?.length || 0) > 0 ? '파일을 더 추가하려면 클릭하거나 드래그하세요.' : '클릭하거나 파일을 드래그하여 업로드할 수 있습니다.'}</p>
                     <input
                         ref={inputRef}
                         type="file"
@@ -413,14 +351,14 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                             </button>
                         )}
                         {!disabled && (
-                            <button type="button" onClick={() => (file.__temp ? onChange({ removeTempFileIndex: idx }) : onChange({ deleteFileId: file.fileId }))} className="text-xs text-red-500">
+                            <button type="button" onClick={() => (file.__temp ? onChange({ removeTempFileIndex: idx }) : onChange({ deleteFileId: file.fileId }))} className="text-sm text-red-600">
                                 삭제
                             </button>
                         )}
                     </div>
                 ))}
 
-                {error && <p className="text-sm text-red-500">{error}</p>}
+                {error && <p className="text-sm text-red-600">{error}</p>}
             </div>
         );
     }
@@ -431,30 +369,8 @@ export default function DynamicFormField({ question, value, onChange, error, dis
             console.error('Invalid checkbox options:', parsedOptions);
             return (
                 <div className="space-y-3">
-                    <label className="block">
-                        <div className="flex items-center gap-1 text-lg font-semibold text-black">
-                            <span>{question.title}</span>
-                            {question.isRequired && <span className="text-red-500">*</span>}
-
-                            {question.thumbnail && (
-                                <div className="relative inline-flex items-center gap-1">
-                                    <span className="text-xs text-gray-400 hover:text-black cursor-pointer" onClick={() => setShowPreview((prev) => !prev)}>
-                                        <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="30" height="30" viewBox="0 0 50 50">
-                                            <path d="M25,2C12.318,2,2,12.318,2,25s10.318,23,23,23s23-10.318,23-23S37.682,2,25,2z M26.797,36.935 c0,0.216-0.144,0.358-0.358,0.358h-2.726c-0.217,0-0.359-0.143-0.359-0.358v-3.084c0-0.215,0.143-0.358,0.359-0.358h2.726 c0.215,0,0.358,0.144,0.358,0.358V36.935z M29.952,23.268l-2.403,3.3c-0.717,0.968-0.933,1.47-0.933,2.689v1.147 c0,0.215-0.143,0.358-0.358,0.358h-2.367c-0.215,0.004-0.358-0.14-0.358-0.355v-1.47c0-1.436,0.322-2.188,1.075-3.229l2.404-3.3 c1.254-1.721,1.684-2.546,1.684-3.766c0-2.044-1.434-3.335-3.479-3.335c-2.008,0-3.299,1.219-3.729,3.407 c-0.036,0.215-0.179,0.323-0.395,0.287l-2.259-0.395c-0.216-0.036-0.323-0.179-0.288-0.395c0.539-3.443,3.014-5.703,6.744-5.703 c3.872,0,6.49,2.546,6.49,6.097C31.78,20.327,31.172,21.582,29.952,23.268z"></path>
-                                        </svg>
-                                    </span>
-
-                                    {showPreview && (
-                                        <div ref={previewRef} className="absolute top-[0.5rem] md:top-[-10.5rem] left-[-8rem] md:left-[4rem] z-50 w-[11rem] md:w-[22rem] border border-gray-300 shadow-lg bg-white rounded-lg p-2">
-                                            <img src={question.thumbnail} alt={question.title} className="w-full h-auto object-cover rounded" />
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                        {question.description && <span className="block text-sm text-gray-600 mt-1">{question.description}</span>}
-                    </label>
-                    <p className="text-sm text-red-500">체크박스 설정 오류: 관리자에게 문의하세요.</p>
+                    {header}
+                    <p className="text-sm text-red-600">체크박스 설정 오류: 관리자에게 문의하세요.</p>
                     <textarea
                         value={typeof value === 'string' ? value : ''}
                         onChange={(e) => onChange(e.target.value)}
@@ -471,30 +387,10 @@ export default function DynamicFormField({ question, value, onChange, error, dis
         const currentValue = value || (isMultiple ? { checked: [] as string[], inputs: {} as Record<string, string> } : { selected: '', inputs: {} as Record<string, string> });
 
         return (
-            <div className="space-y-4 bg-white p-3 md:p-6 rounded-lg border-2 border-gray-200">
+            <div className="space-y-4">
                 <div>
-                    <div className="flex items-center gap-1 text-lg font-semibold text-black">
-                        <span>{question.title}</span>
-                        {question.isRequired && <span className="text-red-500">*</span>}
-
-                        {question.thumbnail && (
-                            <div className="relative inline-flex items-center gap-1">
-                                <span className="text-xs text-gray-400 hover:text-black cursor-pointer" onClick={() => setShowPreview((prev) => !prev)}>
-                                    <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="30" height="30" viewBox="0 0 50 50">
-                                        <path d="M25,2C12.318,2,2,12.318,2,25s10.318,23,23,23s23-10.318,23-23S37.682,2,25,2z M26.797,36.935 c0,0.216-0.144,0.358-0.358,0.358h-2.726c-0.217,0-0.359-0.143-0.359-0.358v-3.084c0-0.215,0.143-0.358,0.359-0.358h2.726 c0.215,0,0.358,0.144,0.358,0.358V36.935z M29.952,23.268l-2.403,3.3c-0.717,0.968-0.933,1.47-0.933,2.689v1.147 c0,0.215-0.143,0.358-0.358,0.358h-2.367c-0.215,0.004-0.358-0.14-0.358-0.355v-1.47c0-1.436,0.322-2.188,1.075-3.229l2.404-3.3 c1.254-1.721,1.684-2.546,1.684-3.766c0-2.044-1.434-3.335-3.479-3.335c-2.008,0-3.299,1.219-3.729,3.407 c-0.036,0.215-0.179,0.323-0.395,0.287l-2.259-0.395c-0.216-0.036-0.323-0.179-0.288-0.395c0.539-3.443,3.014-5.703,6.744-5.703 c3.872,0,6.49,2.546,6.49,6.097C31.78,20.327,31.172,21.582,29.952,23.268z"></path>
-                                    </svg>
-                                </span>
-
-                                {showPreview && (
-                                    <div ref={previewRef} className="absolute top-[0.5rem] md:top-[-10.5rem] left-[-8rem] md:left-[4rem] z-50 w-[11rem] md:w-[22rem] border border-gray-300 shadow-lg bg-white rounded-lg p-2">
-                                        <img src={question.thumbnail} alt={question.title} className="w-full h-auto object-cover rounded" />
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                    {question.description && <p className="text-sm text-gray-600 mt-1">{question.description}</p>}
-                    <p className="text-xs text-gray-500 mt-2">원하는 항목을 선택하고 정보를 입력해주세요</p>
+                    {header}
+                    <p className="text-sm text-gray-600">원하는 항목을 선택하고 정보를 입력해주세요</p>
                 </div>
 
                 <div className="space-y-3">
@@ -502,7 +398,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                         const isChecked = isMultiple ? currentValue.checked?.includes(option.label) : currentValue.selected === option.label;
 
                         return (
-                            <div key={idx} className={`rounded-lg p-4 border-2 transition-all ${isChecked ? 'border-black' : 'border-gray-200'}`}>
+                            <div key={idx} className={`rounded-lg p-4 border-2 transition-all ${isChecked ? 'border-[#1c201f]' : 'border-gray-200 hover:border-gray-400'}`}>
                                 <label className="flex items-start gap-3 cursor-pointer">
                                     <input
                                         type={isMultiple ? 'checkbox' : 'radio'}
@@ -570,7 +466,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                         );
                     })}
                 </div>
-                {error && <p className="text-sm text-red-500 mt-2">{error}</p>}
+                {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
             </div>
         );
     }
@@ -578,7 +474,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
     // 체크박스 input
     if (questionType === 'checkbox_input') {
         if (!isCheckboxInputOptions(parsedOptions)) {
-            return <p className="text-sm text-red-500">입력형 체크박스 옵션 설정 오류</p>;
+            return <p className="text-sm text-red-600">입력형 체크박스 옵션 설정 오류</p>;
         }
 
         //저장된 응답을 현재 질문 설정(기본 항목 수·제목)에 맞춰 정리
@@ -588,33 +484,13 @@ export default function DynamicFormField({ question, value, onChange, error, dis
         return (
             <div className="space-y-4">
                 <div>
-                    <div className="flex items-center gap-1 text-lg font-semibold text-black">
-                        <span>{question.title}</span>
-                        {question.isRequired && <span className="text-red-500">*</span>}
-
-                        {question.thumbnail && (
-                            <div className="relative inline-flex items-center gap-1">
-                                <span className="text-xs text-gray-400 hover:text-black cursor-pointer" onClick={() => setShowPreview((prev) => !prev)}>
-                                    <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="30" height="30" viewBox="0 0 50 50">
-                                        <path d="M25,2C12.318,2,2,12.318,2,25s10.318,23,23,23s23-10.318,23-23S37.682,2,25,2z M26.797,36.935 c0,0.216-0.144,0.358-0.358,0.358h-2.726c-0.217,0-0.359-0.143-0.359-0.358v-3.084c0-0.215,0.143-0.358,0.359-0.358h2.726 c0.215,0,0.358,0.144,0.358,0.358V36.935z M29.952,23.268l-2.403,3.3c-0.717,0.968-0.933,1.47-0.933,2.689v1.147 c0,0.215-0.143,0.358-0.358,0.358h-2.367c-0.215,0.004-0.358-0.14-0.358-0.355v-1.47c0-1.436,0.322-2.188,1.075-3.229l2.404-3.3 c1.254-1.721,1.684-2.546,1.684-3.766c0-2.044-1.434-3.335-3.479-3.335c-2.008,0-3.299,1.219-3.729,3.407 c-0.036,0.215-0.179,0.323-0.395,0.287l-2.259-0.395c-0.216-0.036-0.323-0.179-0.288-0.395c0.539-3.443,3.014-5.703,6.744-5.703 c3.872,0,6.49,2.546,6.49,6.097C31.78,20.327,31.172,21.582,29.952,23.268z"></path>
-                                    </svg>
-                                </span>
-
-                                {showPreview && (
-                                    <div ref={previewRef} className="absolute top-[-4.5rem] md:top-[-10.5rem] left-[-7rem] md:left-[4rem] z-50 w-[11rem] md:w-[22rem] border border-gray-300 shadow-lg bg-white rounded-lg p-2">
-                                        <img src={question.thumbnail} alt={question.title} className="w-full h-auto object-cover rounded" />
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                    {question.description && <p className="text-sm text-gray-600 mt-1">{question.description}</p>}
-                    <p className="text-xs text-gray-500 mt-2">우리 숙소에 해당하는 안내를 &apos;해당&apos;으로 켜고, 필요하면 문장을 수정해 주세요.</p>
+                    {header}
+                    <p className="text-sm text-gray-600">우리 숙소에 해당하는 안내를 &apos;해당&apos;으로 켜고, 필요하면 문장을 수정해 주세요.</p>
                 </div>
 
                 {!disabled && !allChecked && guide.inputs.length > 1 && (
                     <div className="flex justify-end">
-                        <button type="button" onClick={() => onChange(checkAllUsageItems(guide))} className="text-xs font-semibold text-gray-600 underline underline-offset-2 hover:text-black">
+                        <button type="button" onClick={() => onChange(checkAllUsageItems(guide))} className="text-sm font-semibold text-[#1c201f] underline underline-offset-2 hover:text-black">
                             모두 해당으로
                         </button>
                     </div>
@@ -641,21 +517,21 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                                             rows={2}
                                         />
                                     ) : (
-                                        <p className="text-sm text-gray-400 line-clamp-2">{text || '(문장 없음)'}</p>
+                                        <p className="text-sm text-gray-600 line-clamp-2">{text || '(문장 없음)'}</p>
                                     )}
                                 </div>
 
                                 <div className="flex items-center gap-3 shrink-0 pt-0.5">
                                     {custom && !disabled && (
-                                        <button type="button" onClick={() => onChange(removeCustomUsageItem(guide, idx))} className="text-xs text-red-500 hover:text-red-700">
+                                        <button type="button" onClick={() => onChange(removeCustomUsageItem(guide, idx))} className="text-sm text-red-600 hover:text-red-700">
                                             삭제
                                         </button>
                                     )}
                                     <button type="button" role="switch" aria-checked={on} aria-label={`${label || text} ${on ? '해당' : '해당 없음'}`} disabled={disabled} onClick={() => onChange(toggleUsageItem(guide, idx))} className="inline-flex items-center gap-2 disabled:cursor-default">
-                                        <span className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${on ? 'bg-black' : 'bg-gray-300'}`}>
+                                        <span className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${on ? 'bg-[#1c201f]' : 'bg-gray-300'}`}>
                                             <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
                                         </span>
-                                        <span className={`hidden sm:inline w-14 text-left text-xs font-semibold ${on ? 'text-black' : 'text-gray-400'}`}>{on ? '해당' : '해당 없음'}</span>
+                                        <span className={`hidden sm:inline w-16 text-left text-sm font-semibold ${on ? 'text-[#1c201f]' : 'text-gray-600'}`}>{on ? '해당' : '해당 없음'}</span>
                                     </button>
                                 </div>
                             </li>
@@ -664,7 +540,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                 </ul>
 
                 {!disabled && (
-                    <button type="button" onClick={() => onChange(addCustomUsageItem(guide))} className="px-4 py-2 bg-gray-100 border-2 border-black rounded-lg text-sm font-semibold hover:bg-black hover:text-white transition-all">
+                    <button type="button" onClick={() => onChange(addCustomUsageItem(guide))} className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-semibold hover:border-[#1c201f] hover:bg-gray-50 transition-all">
                         + 우리 숙소 안내 직접 추가
                     </button>
                 )}
@@ -683,7 +559,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                     </details>
                 )}
 
-                {error && <p className="text-sm text-red-500">{error}</p>}
+                {error && <p className="text-sm text-red-600">{error}</p>}
             </div>
         );
     }
@@ -714,29 +590,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
 
         return (
             <div className="space-y-3">
-                <label className="block">
-                    <div className="flex items-center gap-1 text-lg font-semibold text-black">
-                        <span>{question.title}</span>
-                        {question.isRequired && <span className="text-red-500">*</span>}
-
-                        {question.thumbnail && (
-                            <div className="relative inline-flex items-center gap-1">
-                                <span className="text-xs text-gray-400 hover:text-black cursor-pointer" onClick={() => setShowPreview((prev) => !prev)}>
-                                    <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="30" height="30" viewBox="0 0 50 50">
-                                        <path d="M25,2C12.318,2,2,12.318,2,25s10.318,23,23,23s23-10.318,23-23S37.682,2,25,2z M26.797,36.935 c0,0.216-0.144,0.358-0.358,0.358h-2.726c-0.217,0-0.359-0.143-0.359-0.358v-3.084c0-0.215,0.143-0.358,0.359-0.358h2.726 c0.215,0,0.358,0.144,0.358,0.358V36.935z M29.952,23.268l-2.403,3.3c-0.717,0.968-0.933,1.47-0.933,2.689v1.147 c0,0.215-0.143,0.358-0.358,0.358h-2.367c-0.215,0.004-0.358-0.14-0.358-0.355v-1.47c0-1.436,0.322-2.188,1.075-3.229l2.404-3.3 c1.254-1.721,1.684-2.546,1.684-3.766c0-2.044-1.434-3.335-3.479-3.335c-2.008,0-3.299,1.219-3.729,3.407 c-0.036,0.215-0.179,0.323-0.395,0.287l-2.259-0.395c-0.216-0.036-0.323-0.179-0.288-0.395c0.539-3.443,3.014-5.703,6.744-5.703 c3.872,0,6.49,2.546,6.49,6.097C31.78,20.327,31.172,21.582,29.952,23.268z"></path>
-                                    </svg>
-                                </span>
-
-                                {showPreview && (
-                                    <div ref={previewRef} className="absolute top-[-4.5rem] md:top-[-10.5rem] left-[-7rem] md:left-[4rem] z-50 w-[11rem] md:w-[22rem] border border-gray-300 shadow-lg bg-white rounded-lg p-2">
-                                        <img src={question.thumbnail} alt={question.title} className="w-full h-auto object-cover rounded" />
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                    {question.description && <span className="block text-sm text-gray-600 mt-1">{question.description}</span>}
-                </label>
+                {header}
 
                 <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[7rem_minmax(0,1fr)_auto] gap-2">
                     <input value={zonecode} readOnly aria-label="우편번호" className="min-w-0 px-3 py-3 border-1 rounded-lg border-gray-300 bg-gray-100" placeholder="우편번호" disabled={disabled} />
@@ -763,7 +617,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                     disabled={disabled}
                 />
 
-                {error && <p className="text-sm text-red-500">{error}</p>}
+                {error && <p className="text-sm text-red-600">{error}</p>}
             </div>
         );
     }
@@ -793,7 +647,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                         <div className="rounded-lg space-y-3">
                             {agreementItems.map((item: string, index: number) => (
                                 <div key={index} className="flex items-start gap-3">
-                                    <span className="flex-shrink-0 w-6 h-6 bg-black text-white rounded-full flex items-center justify-center text-sm font-semibold">{index + 1}</span>
+                                    <span className="flex-shrink-0 w-5 text-gray-600">{index + 1}</span>
                                     <p className="text-gray-700 leading-relaxed">{item}</p>
                                 </div>
                             ))}
@@ -802,7 +656,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                 )}
 
                 {/* 동의 체크박스 */}
-                <div className="border-gray-200 pt-2">
+                <div className={`rounded-lg border-2 p-4 ${currentValue.agreed ? 'border-[#1c201f]' : 'border-gray-300'}`}>
                     <label className="flex items-start gap-3 cursor-pointer">
                         <input type="checkbox" disabled={disabled} checked={currentValue.agreed || false} onChange={(e) => onChange({ agreed: e.target.checked })} className="w-5 h-5 mt-1 text-black border-2 border-gray-400 rounded focus:ring-2 focus:ring-black cursor-pointer" />
                         <div className="flex-1">
@@ -815,7 +669,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                     </label>
                 </div>
 
-                {error && <p className="text-sm text-red-500 text-center">{error}</p>}
+                {error && <p className="text-sm text-red-600">{error}</p>}
             </div>
         );
     }
@@ -823,29 +677,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
     // 기본: textarea (호환용)
     return (
         <div className="space-y-3">
-            <label className="block">
-                <div className="flex items-center gap-1 text-lg font-semibold text-black">
-                    <span>{question.title}</span>
-                    {question.isRequired && <span className="text-red-500">*</span>}
-
-                    {question.thumbnail && (
-                        <div className="relative inline-flex items-center gap-1">
-                            <span className="text-xs text-gray-400 hover:text-black cursor-pointer" onClick={() => setShowPreview((prev) => !prev)}>
-                                <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="30" height="30" viewBox="0 0 50 50">
-                                    <path d="M25,2C12.318,2,2,12.318,2,25s10.318,23,23,23s23-10.318,23-23S37.682,2,25,2z M26.797,36.935 c0,0.216-0.144,0.358-0.358,0.358h-2.726c-0.217,0-0.359-0.143-0.359-0.358v-3.084c0-0.215,0.143-0.358,0.359-0.358h2.726 c0.215,0,0.358,0.144,0.358,0.358V36.935z M29.952,23.268l-2.403,3.3c-0.717,0.968-0.933,1.47-0.933,2.689v1.147 c0,0.215-0.143,0.358-0.358,0.358h-2.367c-0.215,0.004-0.358-0.14-0.358-0.355v-1.47c0-1.436,0.322-2.188,1.075-3.229l2.404-3.3 c1.254-1.721,1.684-2.546,1.684-3.766c0-2.044-1.434-3.335-3.479-3.335c-2.008,0-3.299,1.219-3.729,3.407 c-0.036,0.215-0.179,0.323-0.395,0.287l-2.259-0.395c-0.216-0.036-0.323-0.179-0.288-0.395c0.539-3.443,3.014-5.703,6.744-5.703 c3.872,0,6.49,2.546,6.49,6.097C31.78,20.327,31.172,21.582,29.952,23.268z"></path>
-                                </svg>
-                            </span>
-
-                            {showPreview && (
-                                <div ref={previewRef} className="absolute top-[-4.5rem] md:top-[-10.5rem] left-[-7rem] md:left-[4rem] z-50 w-[11rem] md:w-[22rem] border border-gray-300 shadow-lg bg-white rounded-lg p-2">
-                                    <img src={question.thumbnail} alt={question.title} className="w-full h-auto object-cover rounded" />
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
-                {question.description && <span className="block text-sm text-gray-600 mt-1">{question.description}</span>}
-            </label>
+            {header}
             <textarea
                 value={value ?? ''}
                 onChange={(e) => onChange(e.target.value)}
@@ -854,7 +686,7 @@ export default function DynamicFormField({ question, value, onChange, error, dis
                 placeholder="여기에 답변을 입력하세요..."
                 disabled={disabled}
             />
-            {error && <p className="text-sm text-red-500">{error}</p>}
+            {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
     );
 }

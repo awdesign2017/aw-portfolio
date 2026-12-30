@@ -1,7 +1,7 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import DynamicFormField from '@/components/DynamicFormField';
 import RoomCard, { createEmptyRoom, type Room } from '@/components/RoomCard';
-import { type Answers, type Question, changeAttachment } from './entry';
+import { type Answers, type Question, changeAttachment, issueFor } from './entry';
 import { RoomBatch } from './RoomBatch';
 import { Facilities } from './Facilities';
 import { Refunds } from './Refunds';
@@ -9,6 +9,7 @@ import styles from './editor.module.css';
 
 interface Props {
     question: Question;
+    number?: number;
     titleInHeading: boolean;
     answers: Answers;
     setAnswers: Dispatch<SetStateAction<Answers>>;
@@ -21,7 +22,7 @@ function Example({ src }: { src: string }) {
     const dialog = useRef<HTMLDialogElement>(null);
     return (
         <>
-            <button type="button" className="ml-3 underline text-sm" onClick={() => dialog.current?.showModal()}>
+            <button type="button" className={styles.exampleButton} onClick={() => dialog.current?.showModal()}>
                 예시 보기
             </button>
             <dialog className={styles.example} ref={dialog} aria-label="입력 예시">
@@ -32,7 +33,7 @@ function Example({ src }: { src: string }) {
     );
 }
 
-export function QuestionField({ question: q, titleInHeading, answers, setAnswers, readOnly, filesLocked, error }: Props) {
+export function QuestionField({ question: q, number, titleInHeading, answers, setAnswers, readOnly, filesLocked, error }: Props) {
     const [added, setAdded] = useState('');
     const { rooms, specials } = answers;
     const patch = (data: Partial<Answers>) => setAnswers((previous) => ({ ...previous, ...data }));
@@ -52,24 +53,40 @@ export function QuestionField({ question: q, titleInHeading, answers, setAnswers
         refund: '예시를 선택하거나 기존 규정을 붙여넣고, 실제 환불 비율에 맞게 수정해 주세요.',
     };
     const kind = q.questionType;
+    const description = q.description || (readOnly ? '' : instructions[kind]);
+    const showTitle = !titleInHeading && !(kind === 'special' && ['스페셜 정보', '스페셜', '부대시설'].includes(q.title));
+    // 선택 항목도 실제로 답했을 때만 완료로 표시합니다.
+    const complete = !issueFor({ ...q, isRequired: true }, answers);
     return (
         <div
             id={`field-${q.id}`}
             tabIndex={-1}
             className={styles.field}
             data-invalid={!!error}
+            data-numbered={number ? true : undefined}
             data-multi-entry={instructions[kind] ? true : undefined}
         >
-            {instructions[kind] && (
-                <div className={styles.instructions}>
-                    {!titleInHeading && !(kind === 'special' && ['스페셜 정보', '스페셜', '부대시설'].includes(q.title)) && (
-                        <strong>
-                            {q.title}
-                            {q.isRequired && <span className="text-red-500"> *</span>}
-                        </strong>
-                    )}
+            {/* 동의 항목은 안내문과 체크박스가 제목 역할을 합니다. */}
+            {kind !== 'agreement' && (
+                <div className={styles.question}>
+                    <div className={styles.questionTitle}>
+                        {number && <span className={styles.number}>{number}</span>}
+                        {showTitle && <h2>{q.title}</h2>}
+                        {!readOnly && (
+                            <>
+                                <span className={styles.badge} data-required={q.isRequired}>
+                                    {q.isRequired ? '필수' : '선택'}
+                                </span>
+                                {(error || complete) && (
+                                    <span className={styles.state} data-error={!!error}>
+                                        {error ? '확인 필요' : '작성 완료'}
+                                    </span>
+                                )}
+                            </>
+                        )}
+                    </div>
+                    {description && <p>{description}</p>}
                     {q.thumbnail && <Example src={q.thumbnail} />}
-                    {(!readOnly || q.description) && <p>{q.description || instructions[kind]}</p>}
                 </div>
             )}
             {kind === 'parlor' ? (
@@ -119,6 +136,7 @@ export function QuestionField({ question: q, titleInHeading, answers, setAnswers
                 <Refunds answers={answers} patch={patch} readOnly={readOnly} showError={!!error} />
             ) : (
                 <DynamicFormField
+                    hideHeader
                     question={q}
                     value={answers[q.id]}
                     error={error}

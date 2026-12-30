@@ -322,11 +322,11 @@ function Editor({ userId, portfolio, questions, initial, initialId, detail, prev
                                     onClick={() => goTo(i)}
                                     disabled={locked}
                                     aria-current={index === i && !showAll ? 'step' : undefined}
-                                    data-complete={complete}
                                 >
-                                    <span>{complete ? '✓' : i + 1}</span>
+                                    <span>{i + 1}</span>
                                     {s.title}
-                                    {checkedSteps.includes(s.number) && incomplete && <small>확인 필요</small>}
+                                    {complete && <small>완료</small>}
+                                    {checkedSteps.includes(s.number) && incomplete && <small data-error>확인 필요</small>}
                                 </button>
                             );
                         })}
@@ -366,7 +366,11 @@ function Editor({ userId, portfolio, questions, initial, initialId, detail, prev
                                     <h1>{s.title}</h1>
                                     {!detail && s.fields.some((q) => q.isRequired) && (
                                         <span>
-                                            <b>*</b> 필수 입력
+                                            필수{' '}
+                                            <b>
+                                                {s.fields.filter((q) => q.isRequired && !issues.get(q.id)).length} / {s.fields.filter((q) => q.isRequired).length}
+                                            </b>{' '}
+                                            완료
                                         </span>
                                     )}
                                 </div>
@@ -381,10 +385,11 @@ function Editor({ userId, portfolio, questions, initial, initialId, detail, prev
                                     </div>
                                 )}
                                 <fieldset disabled={locked} className={styles.fields}>
-                                    {s.fields.map((q) => (
+                                    {s.fields.map((q, i) => (
                                         <QuestionField
                                             key={q.id}
                                             question={q}
+                                            number={s.fields.length > 1 ? i + 1 : undefined}
                                             titleInHeading={s.fields.length === 1 && q.title === s.title}
                                             answers={answers}
                                             setAnswers={draft.setAnswers}
@@ -423,7 +428,7 @@ function Editor({ userId, portfolio, questions, initial, initialId, detail, prev
                                             locate(agreement || currentIssues.find((q) => q.isRequired) || missing.find((q) => q.isRequired) || missing[0])
                                         }
                                     >
-                                        {remaining ? `남은 필수 항목 ${remaining}개` : '입력 확인'} <span aria-hidden="true">↗</span>
+                                        {remaining ? `남은 필수 항목 ${remaining}개` : '입력 확인'}
                                     </button>
                                 )}
                                 <span className="flex-1" />
