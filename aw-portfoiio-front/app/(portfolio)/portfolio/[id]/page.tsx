@@ -30,7 +30,7 @@ export default function PortfolioForm() {
     const preview = !detail && params.get('preview') === 'true' && (user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN');
     const from = params.get('from');
     const list = from === 'super' ? '/admin/super?tab=submissions' : from === 'dashboard' ? '/admin/dashboard' : '/';
-    const back = detail ? list : preview ? '/admin/super' : '/';
+    const back = detail ? list : preview ? '/admin/super?tab=questions' : '/';
 
     useEffect(() => {
         if (!user && !localStorage.getItem('login')) router.replace('/');

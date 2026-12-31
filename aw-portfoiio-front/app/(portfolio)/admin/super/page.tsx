@@ -1,14 +1,11 @@
 'use client';
 
 import { useState, useEffect, ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
-import { useRecoilValue, useSetRecoilState } from 'recoil';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useRecoilValue } from 'recoil';
 import { userState } from '@/store/user';
 import { useRequest } from '@/hooks/useRequest';
 import Pagination from '@/components/Pagination';
-import { tokenStore } from '@/services/tokenStore';
-import axios from 'axios';
-import api from '@/lib/axiosInstance';
 import { CategoriesService } from '@/services/categories.service';
 import { PortfolioService } from '@/services/portfolios.service';
 import { Portfolio, PortfolioContent, PortfolioForm } from '@/tpyes/portfolio';
@@ -41,7 +38,9 @@ interface Question {
     options?: string;
 }
 
-type TabType = 'users' | 'portfolios' | 'questions' | 'submissions' | 'categories' | 'members';
+//주소의 ?tab= 값과 같음 (메뉴는 AdminMenu.tsx)
+const TABS = ['portfolios', 'questions', 'categories', 'submissions', 'users'] as const;
+type TabType = (typeof TABS)[number];
 
 //사용자 목록 역할별 구역 (표시 순서)
 //deletable: 계정 삭제 버튼 노출 여부 (최고 관리자는 비밀번호 변경만 허용)
@@ -70,7 +69,6 @@ export default function SuperAdminPage() {
 
     //유저정보
     const currentUser = useRecoilValue(userState);
-    const resetUser = useSetRecoilState(userState);
 
     //hooks
     const { request } = useRequest();
@@ -121,7 +119,8 @@ export default function SuperAdminPage() {
     const [selectedSetId, setSelectedSetId] = useState<string>('');
     const selectedSet = questionSets.find((set) => String(set.id) === selectedSetId);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<TabType>('portfolios');
+    const tabParam = useSearchParams().get('tab');
+    const activeTab: TabType = TABS.find((tab) => tab === tabParam) ?? 'portfolios';
 
     // User creation form
     const [showUserForm, setShowUserForm] = useState(false);
@@ -741,20 +740,6 @@ export default function SuperAdminPage() {
         setShowQuestionForm(true);
     };
 
-    //로그아웃
-    const handleLogout = async () => {
-        await axios.delete('/api/refresh', {
-            baseURL: api.defaults.baseURL,
-            withCredentials: true,
-        });
-
-        tokenStore.clear();
-        resetUser(null);
-        localStorage.removeItem('login');
-
-        router.push('/admin/login');
-    };
-
     //페이지 이동
     const handlePageClick = (pageNum: number) => {
         setPage(pageNum);
@@ -775,14 +760,7 @@ export default function SuperAdminPage() {
                 return;
             }
 
-            await fetchPortfolios();
             await fetchQuestionSets();
-
-            //?tab= 으로 진입한 경우 해당 탭으로 ('제출목록으로 돌아가기' 복귀, 옛 회원관리 주소 이동)
-            const initialTab = new URLSearchParams(window.location.search).get('tab');
-            if (initialTab === 'submissions' || initialTab === 'users') {
-                setActiveTab(initialTab);
-            }
             setLoading(false);
         }
     };
@@ -830,7 +808,7 @@ export default function SuperAdminPage() {
             default:
                 break;
         }
-    }, [activeTab, page]);
+    }, [activeTab, page, loading]);
 
     //질문 관리에서 질문지 교체시
     useEffect(() => {
@@ -899,15 +877,6 @@ export default function SuperAdminPage() {
             </div>
         );
     }
-
-    //상단 탭 메뉴
-    const ADMIN_TABS: { key: TabType; label: string; icon: IconName }[] = [
-        { key: 'portfolios', label: '포트폴리오 관리', icon: 'grid' },
-        { key: 'questions', label: '질문 관리', icon: 'question' },
-        { key: 'users', label: '사용자 관리', icon: 'users' },
-        { key: 'submissions', label: '제출 목록', icon: 'document' },
-        { key: 'categories', label: '카테고리 관리', icon: 'folder' },
-    ];
 
     //제출 목록: 표시 일시 (임시저장은 마지막 수정, 제출완료는 제출 시각)
     const getSubmittedAt = (submission: Submission) => new Date(submission.isDraft ? submission.updatedAt : submission.completedAt).getTime() || 0;
@@ -991,61 +960,6 @@ export default function SuperAdminPage() {
 
     return (
         <div className="min-h-screen bg-gray-50">
-            {/* Header */}
-            <header className="bg-gray-900 text-white">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                        <h1 className="text-xl font-bold tracking-tight">최고 관리자 페이지</h1>
-                        <div className="flex items-center gap-2">
-                            <span className="mr-2 text-sm text-gray-400">{currentUser?.name}</span>
-                            <button onClick={() => router.push('/')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 text-sm font-semibold hover:bg-white/20 transition-colors">
-                                <Icon name="home" className="w-4 h-4" />
-                                메인 페이지
-                            </button>
-                            {/* 스테이시즌 입점 신청 페이지 (레이아웃이 달라 일반 링크로 이동) */}
-                            <a href="/stayseason" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 text-sm font-semibold hover:bg-white/20 transition-colors">
-                                <Icon name="document" className="w-4 h-4" />
-                                입점 신청 페이지
-                            </a>
-                            {/* <button onClick={() => router.push('/admin/dashboard')} className="hidden md:block px-2 md:px-4 py-2 bg-white text-black rounded-lg font-semibold hover:bg-gray-200 transition-all">
-                                일반 대시보드
-                            </button> */}
-                            <button onClick={handleLogout} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 text-sm font-semibold hover:bg-white/20 transition-colors">
-                                <Icon name="logout" className="w-4 h-4" />
-                                로그아웃
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </header>
-
-            {/* Tabs */}
-            <nav className="sticky top-0 z-30 bg-white border-b border-gray-200">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex gap-6 overflow-x-auto">
-                        {ADMIN_TABS.map((tab) => {
-                            const active = activeTab === tab.key;
-                            return (
-                                <button
-                                    key={tab.key}
-                                    onClick={() => setActiveTab(tab.key)}
-                                    className={`inline-flex items-center gap-1.5 shrink-0 py-3.5 border-b-2 text-sm font-semibold transition-colors ${active ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-700'}`}
-                                >
-                                    <Icon name={tab.icon} className="w-4 h-4" />
-                                    {tab.label}
-                                </button>
-                            );
-                        })}
-                        {/* 스테이시즌 입점 신청은 별도 페이지 */}
-                        <button onClick={() => router.push("/admin/seo")} className="shrink-0 text-sm font-semibold text-gray-700">SEO & GEO 진단</button>
-                        <button onClick={() => router.push('/admin/hosting')} className="inline-flex items-center gap-1.5 shrink-0 py-3.5 border-b-2 border-transparent text-sm font-semibold text-gray-400 hover:text-gray-700 transition-colors">
-                            <Icon name="home" className="w-4 h-4" />
-                            입점 신청
-                        </button>
-                    </div>
-                </div>
-            </nav>
-
             {/* 제출 목록·카테고리 탭은 아래(모달 뒤)에 따로 렌더링되므로 그때는 여백 없음 */}
             <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${activeTab === 'submissions' || activeTab === 'categories' ? '' : 'py-10'}`}>
                 {/* Portfolios Tab */}
@@ -2795,8 +2709,6 @@ const ICON_PATHS = {
     plus: 'M12 4.5v15m7.5-7.5h-15',
     search: 'M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z',
     refresh: 'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99',
-    home: 'M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25',
-    logout: 'M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75',
     photo: 'M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z',
 };
 type IconName = keyof typeof ICON_PATHS;

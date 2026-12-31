@@ -8,6 +8,7 @@ import { userState } from "@/store/user";
 import api from "@/lib/axiosInstance";
 import { isAxiosError } from "axios";
 import { drafts, parseHistory, Report, score } from "@/lib/seo/report";
+import SubTabs from "../SubTabs";
 import s from "./audit.module.css";
 
 function download(name: string, content: string) {
@@ -239,130 +240,124 @@ export default function Seo() {
     (d.url + " " + d.title).toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
-    <main className={s.wrap}>
-      <div className={s.inner}>
-        <header className={s.top}>
-          <Link href="/">
-            <img src="/logo.png" alt="언제나 디자인" />
-          </Link>
-          <nav>
-            {["업체 관리", "개별 진단", "진단 기록"].map((v) => (
-              <button
-                key={v}
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
-              >
-                {v}
-              </button>
-            ))}
-          </nav>
-          <Link
-            href={
-              user.role === "SUPER_ADMIN" ? "/admin/super" : "/admin/dashboard"
-            }
-          >
-            관리자 홈 ↗
-          </Link>
-        </header>
-        <div hidden={view !== "업체 관리"} className={s.manager}>
-          <Clients
-            open={(d, p) => {
-              setResult(d);
-              setPrevious(p);
-              setUrl(d.url);
-              setMessage("");
-              setView("개별 진단");
-              window.scrollTo(0, 0);
-            }}
+    <>
+      <SubTabs
+        items={["업체 관리", "개별 진단", "진단 기록"].map((label) => ({
+          label,
+          active: view === label,
+          onClick: () => setView(label),
+        }))}
+      />
+      <main className={s.wrap}>
+        <div className={s.inner}>
+          {/* 인쇄한 보고서에만 표시 */}
+          <img
+            src="/logo.png"
+            alt="언제나 디자인"
+            className="mb-4 hidden w-[186px] print:block"
           />
-        </div>
-        <div hidden={view !== "개별 진단"}>
-          <section className={s.hero}>
-            <h1>숙소 홈페이지 검색 진단</h1>
-            <form onSubmit={run}>
-              <input
-                type="text"
-                inputMode="url"
-                required
-                maxLength={1000}
-                value={url}
-                disabled={busy}
-                aria-label="홈페이지 주소"
-                placeholder="www.example.com"
-                onChange={(e) => setUrl(e.target.value)}
-              />
-              <button disabled={busy}>
-                {busy ? "진단 중…" : "진단 시작　→"}
-              </button>
-            </form>
-            <p role="status">
-              {busy
-                ? "검색 설정과 숙소 정보를 확인하고 있습니다."
-                : message ||
-                  "관리하는 숙소의 공식 홈페이지 주소를 확인하세요. SNS와 예약 링크는 제외하세요."}
-            </p>
-          </section>
-          {result && (
-            <Results
-              key={result.date}
-              d={result}
-              prev={
-                previous ??
-                items.find((x) => x.url === result.url && x.date < result.date)
-              }
-            />
-          )}
-        </div>
-        <section hidden={view !== "진단 기록"} className={s.panel}>
-          <div className={s.flex}>
-            <h2>
-              개별 진단 기록 <small> {items.length} / 50</small>
-            </h2>
-            <input
-              aria-label="진단 검색"
-              placeholder="숙소명 또는 주소 검색"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
+          <div hidden={view !== "업체 관리"} className={s.manager}>
+            <Clients
+              open={(d, p) => {
+                setResult(d);
+                setPrevious(p);
+                setUrl(d.url);
+                setMessage("");
+                setView("개별 진단");
+                window.scrollTo(0, 0);
+              }}
             />
           </div>
-          {historyError && (
-            <p role="alert">
-              공유 기록을 불러오지 못했습니다. 서버 설정을 확인하세요.
-            </p>
-          )}
-          {!visible.length && !historyError && (
-            <p className={s.note}>
-              {query
-                ? "검색 결과가 없습니다."
-                : "관리자가 저장한 진단 결과가 여기에 표시됩니다."}
-            </p>
-          )}
-          {visible.map((d) => (
-            <div key={d.date} className={s.entry}>
-              <div>
-                <b>{d.title || d.url}</b>
-                <small>
-                  {d.url} · {stamp(d)}
-                </small>
-              </div>
-              <b>{score(d)}점</b>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setPrevious(undefined);
-                  setView("개별 진단");
-                  setResult(d);
-                  setUrl(d.url);
-                  setMessage("");
-                  window.scrollTo(0, 0);
-                }}
-              >
-                보고서 보기
-              </button>
+          <div hidden={view !== "개별 진단"}>
+            <section className={s.hero}>
+              <h1>숙소 홈페이지 검색 진단</h1>
+              <form onSubmit={run}>
+                <input
+                  type="text"
+                  inputMode="url"
+                  required
+                  maxLength={1000}
+                  value={url}
+                  disabled={busy}
+                  aria-label="홈페이지 주소"
+                  placeholder="www.example.com"
+                  onChange={(e) => setUrl(e.target.value)}
+                />
+                <button disabled={busy}>
+                  {busy ? "진단 중…" : "진단 시작　→"}
+                </button>
+              </form>
+              <p role="status">
+                {busy
+                  ? "검색 설정과 숙소 정보를 확인하고 있습니다."
+                  : message ||
+                    "관리하는 숙소의 공식 홈페이지 주소를 확인하세요. SNS와 예약 링크는 제외하세요."}
+              </p>
+            </section>
+            {result && (
+              <Results
+                key={result.date}
+                d={result}
+                prev={
+                  previous ??
+                  items.find(
+                    (x) => x.url === result.url && x.date < result.date,
+                  )
+                }
+              />
+            )}
+          </div>
+          <section hidden={view !== "진단 기록"} className={s.panel}>
+            <div className={s.flex}>
+              <h2>
+                개별 진단 기록 <small> {items.length} / 50</small>
+              </h2>
+              <input
+                aria-label="진단 검색"
+                placeholder="숙소명 또는 주소 검색"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
             </div>
-          ))}
-        </section>
-      </div>
-    </main>
+            {historyError && (
+              <p role="alert">
+                공유 기록을 불러오지 못했습니다. 서버 설정을 확인하세요.
+              </p>
+            )}
+            {!visible.length && !historyError && (
+              <p className={s.note}>
+                {query
+                  ? "검색 결과가 없습니다."
+                  : "관리자가 저장한 진단 결과가 여기에 표시됩니다."}
+              </p>
+            )}
+            {visible.map((d) => (
+              <div key={d.date} className={s.entry}>
+                <div>
+                  <b>{d.title || d.url}</b>
+                  <small>
+                    {d.url} · {stamp(d)}
+                  </small>
+                </div>
+                <b>{score(d)}점</b>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setPrevious(undefined);
+                    setView("개별 진단");
+                    setResult(d);
+                    setUrl(d.url);
+                    setMessage("");
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  보고서 보기
+                </button>
+              </div>
+            ))}
+          </section>
+        </div>
+      </main>
+    </>
   );
 }

@@ -171,27 +171,10 @@ export default function AdminHostingPage() {
 
     return (
         <div className="min-h-screen bg-gray-50">
-            <header className="bg-gray-900 text-white">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                        <h1 className="text-xl font-bold tracking-tight">스테이시즌 입점 신청</h1>
-                        <div className="flex items-center gap-2">
-                            <span className="mr-2 text-sm text-gray-400">{currentUser?.name}</span>
-                            <a href="/stayseason" target="_blank" rel="noreferrer" className="inline-flex items-center px-3 py-2 rounded-lg bg-white/10 text-sm font-semibold hover:bg-white/20 transition-colors">
-                                신청 페이지 보기
-                            </a>
-                            <button onClick={() => router.push(currentUser?.role === 'SUPER_ADMIN' ? '/admin/super' : '/admin/dashboard')} className="inline-flex items-center px-3 py-2 rounded-lg bg-white/10 text-sm font-semibold hover:bg-white/20 transition-colors">
-                                관리자 페이지
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </header>
-
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
                 <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-6">
                     <div>
-                        <h2 className="text-2xl font-bold text-gray-900 tracking-tight">신청 목록</h2>
+                        <h2 className="text-2xl font-bold text-gray-900 tracking-tight">입점 신청</h2>
                         <p className="text-sm text-gray-500 mt-1">목록에서 신청을 선택하면 내용과 이미지를 바로 확인할 수 있습니다</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -217,7 +200,7 @@ export default function AdminHostingPage() {
                 ) : (
                     <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
                         {/* 왼쪽: 목록 */}
-                        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden lg:sticky lg:top-6">
+                        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden lg:sticky lg:top-20">
                             <div className="p-4 border-b border-gray-100 space-y-2">
                                 <div className="flex gap-2">
                                     <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'all' | HostApplicationStatus)} className="px-3 py-2.5 rounded-xl border border-gray-200 bg-white text-sm">

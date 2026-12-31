@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useRecoilValue, useSetRecoilState } from "recoil";
+import { useRecoilValue } from "recoil";
 import { userState } from "@/store/user";
 import { PortfolioService } from "@/services/portfolios.service";
 import { useRequest } from "@/hooks/useRequest";
@@ -10,9 +10,6 @@ import { useRequest } from "@/hooks/useRequest";
 import { PortfolioContent } from "@/tpyes/portfolio";
 import { SubmissionService } from "@/services/submission.service";
 import { Submission } from "@/tpyes/submission";
-import axios from "axios";
-import api from "@/lib/axiosInstance";
-import { tokenStore } from "@/services/tokenStore";
 
 interface User {
   id: string;
@@ -35,7 +32,6 @@ export default function AdminDashboard() {
 
   //유저정보
   const currentUser = useRecoilValue(userState);
-  const resetUser = useSetRecoilState(userState);
 
   const [portfolios, setPortfolios] = useState<PortfolioContent[]>([]);
   const [selectedPortfolio, setSelectedPortfolio] = useState<string>("all");
@@ -84,19 +80,6 @@ export default function AdminDashboard() {
     );
   };
 
-  const handleLogout = async () => {
-    await axios.delete("/api/refresh", {
-      baseURL: api.defaults.baseURL,
-      withCredentials: true,
-    });
-
-    tokenStore.clear();
-    resetUser(null);
-    localStorage.removeItem("login");
-
-    router.push("/admin/login");
-  };
-
   //포토폴리오 필터
   const filteredSubmissions = submissions
     .filter((s) => !s.isDraft)
@@ -129,56 +112,6 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white border-b-2 border-black">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex flex-wrap gap-3 justify-between items-center">
-            <h1 className="text-2xl font-bold text-black">관리자 대시보드</h1>
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-gray-600">
-                {currentUser?.email} (
-                {currentUser?.role === "SUPER_ADMIN" ? "최고 관리자" : "관리자"}
-                )
-              </span>
-              <button
-                onClick={() => router.push("/")}
-                className="px-4 py-2 bg-white text-black border-2 border-black rounded-lg font-semibold hover:bg-black hover:text-white transition-all"
-              >
-                메인 페이지
-              </button>
-              {/* 스테이시즌 입점 신청 페이지 / 신청 목록 */}
-              <a
-                href="/stayseason"
-                className="px-4 py-2 bg-white text-black border-2 border-black rounded-lg font-semibold hover:bg-black hover:text-white transition-all"
-              >
-                입점 신청 페이지
-              </a>
-              <button onClick={() => router.push("/admin/seo")} className="px-4 py-2 bg-black text-white rounded-lg font-semibold">SEO & GEO 진단</button>
-              <button
-                onClick={() => router.push("/admin/hosting")}
-                className="px-4 py-2 bg-white text-black border-2 border-black rounded-lg font-semibold hover:bg-black hover:text-white transition-all"
-              >
-                입점 신청 목록
-              </button>
-              {currentUser?.role === "SUPER_ADMIN" && (
-                <button
-                  onClick={() => router.push("/admin/super")}
-                  className="px-4 py-2 bg-white text-black border-2 border-black rounded-lg font-semibold hover:bg-black hover:text-white transition-all"
-                >
-                  최고 관리자 페이지
-                </button>
-              )}
-              <button
-                onClick={handleLogout}
-                className="px-4 py-2 bg-black text-white rounded-lg font-semibold hover:bg-gray-800 transition-all"
-              >
-                로그아웃
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
-
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Portfolio Filter */}
         <div className="mb-6">
